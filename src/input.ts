@@ -1,18 +1,24 @@
 import { KEY } from './fight/world';
 
 /** Les touches sont repérées par leur place : ZQSD sur un clavier français, WASD ailleurs. */
-const MOUSE = { KeyA: KEY.left, KeyD: KEY.right, KeyW: KEY.jump, Space: KEY.jump, KeyS: KEY.guard, Mouse0: KEY.quick, Mouse2: KEY.guard, KeyE: KEY.heavy, Mouse1: KEY.heavy, KeyQ: KEY.swap, Wheel: KEY.swap };
+const MOUSE = { KeyA: KEY.left, KeyD: KEY.right, KeyW: KEY.jump, Space: KEY.jump, KeyS: KEY.down, ShiftLeft: KEY.guard, Mouse0: KEY.quick, Mouse2: KEY.heavy };
 /** À deux sur un clavier, la souris reste de côté. */
-const LEFT_HAND = { Space: KEY.jump,  KeyA: KEY.left, KeyD: KEY.right, KeyW: KEY.jump, KeyS: KEY.guard, KeyF: KEY.quick, KeyG: KEY.heavy, KeyH: KEY.swap };
-const RIGHT_HAND = { ArrowLeft: KEY.left, ArrowRight: KEY.right, ArrowUp: KEY.jump, ArrowDown: KEY.guard, KeyK: KEY.quick, KeyL: KEY.heavy, Semicolon: KEY.swap };
+const LEFT_HAND = { Space: KEY.jump,  KeyA: KEY.left, KeyD: KEY.right, KeyW: KEY.jump, KeyS: KEY.down, ShiftLeft: KEY.guard, KeyF: KEY.quick, KeyG: KEY.heavy };
+const RIGHT_HAND = { ArrowLeft: KEY.left, ArrowRight: KEY.right, ArrowUp: KEY.jump, ArrowDown: KEY.down, Semicolon: KEY.guard, ShiftRight: KEY.guard, KeyK: KEY.quick, KeyL: KEY.heavy };
 const SCHEMES: Record<'alone' | 'first' | 'second', Record<string, number>> = {
   first: LEFT_HAND,
   second: RIGHT_HAND,
   alone: MOUSE,
 };
 export type Scheme = keyof typeof SCHEMES;
+/** Le rappel affiché pendant le combat, avec les lettres d'un clavier français. */
+export const REMINDERS: Record<Scheme, readonly [string, string][]> = {
+  alone: [['Q D', 'bouger'], ['Espace', 'sauter'], ['S', 'se baisser'], ['Maj', 'garde'], ['Clic gauche', 'rapide'], ['Clic droit', 'lourd']],
+  first: [['Q D', 'bouger'], ['Z', 'sauter'], ['S', 'se baisser'], ['Maj', 'garde'], ['F', 'rapide'], ['G', 'lourd']],
+  second: [['← →', 'bouger'], ['↑', 'sauter'], ['↓', 'se baisser'], ['M', 'garde'], ['K', 'rapide'], ['L', 'lourd']],
+};
 const USED = new Set(Object.values(SCHEMES).flatMap(Object.keys));
-const PAD: Record<number, number> = { 0: KEY.jump, 2: KEY.quick, 3: KEY.heavy, 1: KEY.heavy, 4: KEY.swap, 5: KEY.guard, 7: KEY.guard, 12: KEY.jump, 13: KEY.guard, 14: KEY.left, 15: KEY.right };
+const PAD: Record<number, number> = { 0: KEY.jump, 2: KEY.quick, 3: KEY.heavy, 1: KEY.heavy, 4: KEY.guard, 5: KEY.guard, 7: KEY.guard, 12: KEY.jump, 13: KEY.down, 14: KEY.left, 15: KEY.right };
 
 const down = new Set<string>(), tapped = new Set<string>();
 let touch = 0, touchTapped = 0;
@@ -35,12 +41,6 @@ export function listen(buttons: HTMLElement) {
   });
   addEventListener('mouseup', (e) => down.delete(`Mouse${e.button}`));
   addEventListener('contextmenu', (e) => fighting(e) && e.preventDefault());
-  let turned = 0;
-  addEventListener('wheel', (e) => {
-    // Un cran de molette ou un glissement de pavé tactile : une seule arme à la fois.
-    if (fighting(e) && e.timeStamp - turned > 250) tapped.add('Wheel');
-    turned = e.timeStamp;
-  });
   addEventListener('keyup', (e) => down.delete(e.code));
   addEventListener('blur', () => {
     down.clear();
@@ -60,7 +60,7 @@ export function listen(buttons: HTMLElement) {
 function pad(index: number) {
   const p = navigator.getGamepads?.()[index];
   if (!p) return 0;
-  let keys = (p.axes[0] < -0.4 ? KEY.left : 0) | (p.axes[0] > 0.4 ? KEY.right : 0);
+  let keys = (p.axes[0] < -0.4 ? KEY.left : 0) | (p.axes[0] > 0.4 ? KEY.right : 0) | (p.axes[1] > 0.5 ? KEY.down : 0);
   for (const [i, bit] of Object.entries(PAD)) if (p.buttons[Number(i)]?.pressed) keys |= bit;
   return keys;
 }

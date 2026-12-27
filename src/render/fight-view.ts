@@ -1,15 +1,15 @@
-import type { Body } from '../fight/figure';
-import { placeOf, poseOf } from '../fight/poses';
-import { BONES, Matrix, Pose, apply, blend } from '../fight/skeleton';
-import { FightEvent, World, lateBy } from '../fight/world';
+import type { Body } from '../fight/tools';
+import { HELD_SIZE, SHOT_SIZE, placeOf, poseOf } from '../fight/poses';
+import { Pose, blend } from '../fight/skeleton';
+import { FightEvent, World, turnOf } from '../fight/world';
 import { ARENA, RULES } from '../rules';
 import { Effects, lettering } from './effects';
 import { paintPage } from './page';
 import { INK, boilFrame, drawCutout, drawInk, partOf, grain, ring, sketchLine } from './pencil';
 
 export interface Score { names: [string, string]; wins: [number, number] }
-/** Longueur d'une barre de 100 points de vie. Le scotch l'allonge vers le milieu. */
-const LONG = 340;
+/** Longueur d'une barre de 100 points de vie. */
+const LONG = 420;
 const RED = '#b8503f', BLUE = '#4f7696';
 
 /** Dessine un combat. Ne décide de rien. */
@@ -60,7 +60,8 @@ export class FightView {
     this.leaves(seconds);
     // Celui qui frappe passe devant.
     const order = world.f[0].act === 'free' || world.f[0].act === 'hurt' || world.f[0].act === 'ko' ? [0, 1] : [1, 0];
-    for (const i of order) this.fighter(world, bodies, i, frame, score ? lateBy(score.wins, i) : 0);
+    for (const i of order) this.fighter(world, bodies, i, frame);
+    this.shots(world, bodies, frame);
     effects.draw(c);
     if (score) this.board(world, bodies, score, frame);
     c.fillStyle = this.paper;
@@ -69,7 +70,7 @@ export class FightView {
     c.globalAlpha = 1;
   }
 
-  private fighter(world: World, bodies: [Body, Body], i: number, frame: number, tapes: number) {
+  private fighter(world: World, bodies: [Body, Body], i: number, frame: number) {
     const { c } = this, f = world.f[i], body = bodies[i];
     const wanted = poseOf(f, body, world.tick), last = this.poses[i];
     const shown = (this.poses[i] = last ? blend(last, wanted, f.act === 'quick' || f.act === 'heavy' ? 0.85 : 0.35) : wanted);
@@ -78,39 +79,37 @@ export class FightView {
     const high = Math.max(0.3, 1 - (ARENA.ground - f.y) / 260);
     for (let k = 0; k < 5; k++) sketchLine(c, [f.x - 46 * high + k * 5, ARENA.ground + 6 + k * 4, f.x + 46 * high - k * 6, ARENA.ground + 5 + k * 4], { alpha: 0.2, passes: 1, width: 2 });
     // Plus il est blessé, plus le trait tremble et s'efface.
-    const hurt = 1 - f.hp / f.most, look = { size: place.size / 0.85, frame, shake: 0.9 + hurt * 2.6, fade: 1 - hurt * 0.4 };
+    const hurt = 1 - f.hp / RULES.health, look = { size: place.size / 0.85, frame, shake: 0.9 + hurt * 2.6, fade: 1 - hurt * 0.4 };
     body.figure.bend(place.bones);
-    const weapon = body.weapons[f.weapon];
-    weapon?.hold(place.hand, place.blade, place.size, f.face);
-    if (weapon) {
-      // L'arme qui recharge est une esquisse pâle, redessinée trait par trait.
-      const done = 1 - Math.min(1, f.load / weapon.reload);
-      drawCutout(c, weapon.lines, { size: place.size, frame, shake: 0.8, fade: done < 1 && !(f.armed && f.act !== 'free' && f.act !== 'hurt') ? 0.22 : 1 });
-      if (done > 0 && done < 1) drawInk(c, partOf(weapon.lines, done), { size: place.size, frame, shake: 0.8 });
+    const { tool } = body, held = tool?.kind === 'spell' ? HELD_SIZE : place.size;
+    if (tool?.kind === 'spell') tool.place([place.hand[0] + f.face * 12, place.hand[1] - 48 + Math.sin(world.tick * 0.08) * 6], 0, held, f.face);
+    else tool?.place(place.hand, place.blade, held, f.face);
+    if (tool) {
+      // Ce qui recharge est une esquisse pâle, redessinée trait par trait. Un sort lancé a quitté la main.
+      const done = 1 - Math.min(1, f.load / tool.reload), striking = f.armed && (f.act === 'quick' || f.act === 'heavy');
+      if (!(striking && tool.kind === 'spell' && !world.over && f.t >= tool.moves[f.act as 'quick' | 'heavy'].windup)) drawCutout(c, tool.lines, { size: held, frame, shake: 0.8, fade: done < 1 && !striking ? 0.22 : 1 });
+      if (done > 0 && done < 1) drawInk(c, partOf(tool.lines, done), { size: held, frame, shake: 0.8 });
     }
     drawCutout(c, body.figure.lines, look);
-    this.tape(place.bones, tapes);
-    if (f.guard) sketchLine(c, ring(f.x + f.face * 18, f.y - 135, 82, 150, -1 + (f.face < 0 ? Math.PI : 0), 1 + (f.face < 0 ? Math.PI : 0)), { color: BLUE, alpha: 0.6, width: 4 });
+    if (f.guard) sketchLine(c, ring(f.x + f.face * 18, f.y - (f.low ? 70 : 150), 82, f.low ? 84 : 130, -1 + (f.face < 0 ? Math.PI : 0), 1 + (f.face < 0 ? Math.PI : 0)), { color: BLUE, alpha: 0.6, width: 4 });
     if (f.act === 'ko' && f.t > 50) for (let k = 0; k < 3; k++) {
       const a = world.tick * 0.06 + k * 2.1;
       lettering(c, '✶', f.x - f.face * 200 + Math.cos(a) * 46, ARENA.ground - 95 + Math.sin(a) * 14, 28, '#d59a3a');
     }
   }
 
-  /** Un morceau de scotch par manche de retard : il a été recollé, il tient mieux. */
-  private tape(bones: Matrix[], count: number) {
+  /** Les sorts en vol, et leur traînée de crayon. */
+  private shots(world: World, bodies: [Body, Body], frame: number) {
     const { c } = this;
-    const spots = [[0, 0.45, 0.5], [1, 0.75, -0.6], [0, 0.85, -0.35]] as const;
-    for (const [bone, along, tilt] of spots.slice(0, count)) {
-      const { from, to } = BONES[bone], m = bones[bone];
-      c.save();
-      c.translate(...apply(m, from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along));
-      c.rotate(Math.atan2(m[1], m[0]) + tilt);
-      c.fillStyle = 'rgba(226,196,120,.72)';
-      c.fillRect(-27, -8, 54, 16);
-      c.fillStyle = 'rgba(255,255,255,.35)';
-      c.fillRect(-27, -5, 54, 4);
-      c.restore();
+    for (const s of world.shots) {
+      const tool = bodies[s.from].tool;
+      if (!tool) continue;
+      for (let k = 1; k < 5; k++) {
+        const x = s.x - s.vx * (k * 3 + 4), y = s.y - s.vy * (k * 3 + 4) + Math.sin(s.age * 0.5 + k) * 9;
+        sketchLine(c, ring(x, y, 13 - k * 2), { color: '#d59a3a', alpha: 0.6 - k * 0.1, passes: 1 });
+      }
+      tool.place([s.x, s.y], turnOf(s), SHOT_SIZE, Math.sign(s.vx));
+      drawCutout(c, tool.lines, { size: SHOT_SIZE, frame, shake: 1.2 });
     }
   }
 
@@ -132,9 +131,9 @@ export class FightView {
     const { c } = this;
     for (const i of [0, 1]) {
       const f = world.f[i], side = i ? -1 : 1, edge = i ? ARENA.width - 86 : 86, color = i ? BLUE : RED;
-      this.shown[i] += (f.hp / f.most - this.shown[i]) * 0.06;
-      const long = LONG * (f.most / RULES.health), at = (part: number) => edge + side * long * (1 - part);
-      const inner = edge + side * long, full = at(f.hp / f.most), late = at(Math.max(f.hp / f.most, this.shown[i]));
+      this.shown[i] += (f.hp / RULES.health - this.shown[i]) * 0.06;
+      const at = (part: number) => edge + side * LONG * (1 - part);
+      const inner = edge + side * LONG, full = at(f.hp / RULES.health), late = at(Math.max(f.hp / RULES.health, this.shown[i]));
       const fill = (from: number, to: number, tint: string, alpha: number) => {
         c.beginPath();
         for (let x = Math.min(from, to), k = 0; x < Math.max(from, to); x += 7, k++) c[k ? 'lineTo' : 'moveTo'](x, k % 2 ? 62 : 36);
@@ -152,15 +151,6 @@ export class FightView {
         const x = inner - side * (12 + w * 24);
         sketchLine(c, w < wins[i] ? [x + 3, 80, x - 3, 106] : ring(x, 93, 3), { color, width: w < wins[i] ? 5 : 2, alpha: w < wins[i] ? 0.9 : 0.4 });
       }
-      // L'arsenal, en petit sous le nom.
-      bodies[i].weapons.forEach((weapon, k) => {
-        const held = f.weapon === k;
-        c.save();
-        c.translate(edge + side * (20 + k * 54), 178);
-        c.scale(0.12, 0.12);
-        drawCutout(c, weapon.lines.map((l) => ({ ...l, points: l.rest.map((v, n) => v - (n % 2 ? 590 : 300)) })), { frame: held ? frame : 0, shake: held ? 6 : 0, fade: held ? 1 : 0.35, shadow: 0 });
-        c.restore();
-      });
     }
     const left = Math.ceil(world.left / 60), late = world.left === 0;
     sketchLine(c, ring(ARENA.width / 2, 54, 44, 38), { width: 3, fill: '#fbf5e6' });

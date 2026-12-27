@@ -60,10 +60,18 @@ const flower = (): Drawing => [
   line(GREEN, 14, 300, 605, 306, 420, 300, 250), oval(VIOLET, 6, 300, 130, 40), oval(VIOLET, 6, 240, 190, 38), oval(VIOLET, 6, 360, 190, 38), oval(VIOLET, 6, 300, 245, 36), oval(OCHRE, 14, 300, 188, 22),
 ];
 
-const twig = (): Drawing => [line(GREY, 6, 300, 600, 304, 420, 298, 240)];
-const spoon = (): Drawing => [line(GREY, 6, 300, 600, 300, 400), oval(GREY, 6, 300, 375, 22, 26)];
+
+const star = (): Drawing => [
+  line(OCHRE, 14, 300, 190, 338, 300, 455, 304, 362, 374, 395, 488, 300, 420, 205, 488, 238, 374, 145, 304, 262, 300, 300, 190),
+  dot(280, 340), dot(320, 340), line(GREY, 6, 282, 372, 300, 382, 318, 372),
+];
+const fireball = (): Drawing => [oval(RED, 14, 330, 350, 95), scribble(OCHRE, 285, 300, 90, 100), line(RED, 14, 245, 300, 150, 270, 215, 335, 110, 350, 215, 372, 150, 430, 250, 405)];
+const bee = (): Drawing => [
+  oval(OCHRE, 14, 300, 360, 105, 68), line(GREY, 14, 270, 298, 262, 420), line(GREY, 14, 318, 296, 314, 424), oval(BLUE, 6, 275, 250, 36, 52), oval(BLUE, 6, 335, 250, 36, 52), dot(370, 345), line(GREY, 14, 195, 360, 160, 362),
+];
+const sadHeart = (): Drawing => [line(PINK, 14, 300, 470, 190, 350, 200, 260, 262, 245, 300, 300, 338, 245, 400, 260, 410, 350, 300, 470), scribble(PINK, 250, 310, 100, 80), dot(270, 320), dot(330, 320)];
 
 const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 export const anyFighter = () => pick([ghost, king, cat])();
 export const anyWeapon = () => pick([sword, fish, brush, bread, flower])();
-export const anyStub = () => pick([twig, spoon])();
+export const anySpell = () => pick([star, fireball, bee, sadHeart])();

@@ -1,12 +1,27 @@
 # Paper Fighter
 
-On dessine un combattant sur une feuille de cahier, puis il se bat. Chaque manche gagnée donne le droit de dessiner une arme de plus. Premier à trois manches. Le perdant repart recollé au scotch (un peu plus de vie) avec une petite arme bricolée. Après chaque coup, l'arme se redessine ; en attendant, on ne donne que des coups de pied.
+On dessine un combattant sur une feuille de cahier, puis il se bat.
 
 **[Jouer dans le navigateur](https://barbatronic.github.io/paper-fighter/)** : à deux en ligne avec un code, à deux sur le même clavier, ou contre un robot. Rien à installer.
 
+[![Un chevalier et une sorcière dessinés au feutre se battent sur une feuille de cahier](public/partage.jpg)](https://barbatronic.github.io/paper-fighter/)
+
 > **Prototype.** Il sert à essayer le combat. Tout peut encore changer.
 
-En ligne ou seul : Q et D pour bouger, espace pour sauter, clic gauche pour taper, clic droit pour se protéger, E pour le coup lourd, molette ou A pour changer d'arme.
+## Une partie
+
+| Manche | Les deux joueurs ont |
+| --- | --- |
+| 1 | leurs poings |
+| 2 | une arme qu'ils viennent de dessiner |
+| 3 | un sort qu'ils viennent de dessiner, et qui s'envole vers l'autre |
+| 4 et 5 | leur arme ou leur sort, au choix |
+
+Le premier à trois manches gagne. Plus un dessin use de crayon, plus il tape fort, mais lentement. Après chaque coup, l'arme ou le sort se redessine.
+
+En ligne ou seul : Q et D pour bouger, espace pour sauter, S pour se baisser, Maj pour se protéger, clic gauche pour l'attaque rapide, clic droit pour l'attaque lourde.
+
+Accroupi, on frappe en bas et on se protège en bas : une garde haute n'arrête pas un coup bas. L'attaque lourde perce toutes les gardes. Un coup bien placé renvoie un sort.
 
 ## Lancer le projet
 
@@ -23,13 +38,15 @@ Chaque envoi sur `main` lance les tests, construit le site et le met en ligne (*
 
 | Pour changer… | Fichier |
 | --- | --- |
-| Durées, vie, vitesse, force des coups, quantité de crayon | `src/rules.ts` |
+| L'ordre des manches, durées, vie, vitesse, force des coups, quantité de crayon | `src/rules.ts` |
 | Les couleurs de la trousse, l'épaisseur des traits | `src/drawing/ink.ts` |
 | La feuille à dessin et son modèle en pointillé | `src/drawing/desk.ts` |
+| Le choix entre l'arme et le sort | `src/drawing/chooser.ts` |
 | Les dessins du robot | `src/drawing/doodles.ts` |
 | Les gestes (marche, garde, coups, chute) | `src/fight/poses.ts` |
 | Le squelette caché sous le dessin | `src/fight/skeleton.ts` |
-| Comment un dessin devient un combattant ou une arme | `src/fight/figure.ts` |
+| Comment un dessin devient un combattant | `src/fight/figure.ts` |
+| Les armes et les sorts | `src/fight/tools.ts` |
 | Les règles du combat | `src/fight/world.ts` |
 | L'enchaînement des manches | `src/match.ts` |
 | Le trait de crayon, le papier découpé | `src/render/pencil.ts` |
@@ -37,7 +54,7 @@ Chaque envoi sur `main` lance les tests, construit le site et le met en ligne (*
 | Les confettis et les « SBAM ! » | `src/render/effects.ts` |
 | Le robot | `src/players/bot.ts` |
 | Le jeu en ligne | `src/duo/` : `link.ts` relie les navigateurs, `messages.ts` dit ce qu'on s'envoie, `remote.ts` est l'ami vu de l'hôte, `guest.ts` la partie vue de l'invité |
-| Les touches | `src/input.ts` |
+| Les touches et leur rappel à l'écran | `src/input.ts` |
 | Les sons et la boîte à musique | `src/audio.ts` |
 
 ## Comment ça s'emboîte

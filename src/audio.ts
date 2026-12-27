@@ -62,7 +62,8 @@ export const sound = {
   guard: () => rustle(0.35, 900, 700, 0.07, 3),
   jump: () => note(260, 0.09, 0.14, 0, 'triangle', 1.7),
   land: () => rustle(0.16, 420, 200, 0.09),
-  swap: () => rustle(0.2, 1500, 3500, 0.12, 2),
+  cast: () => [660, 880, 1175].forEach((f, i) => note(f, 0.08, 0.35, i * 0.045, 'sine', 1.25)),
+  return: () => [1175, 1568].forEach((f, i) => note(f, 0.12, 0.25, i * 0.05, 'triangle')),
   ready: () => {
     rustle(0.12, 2600, 3400, 0.1, 2);
     note(988, 0.06, 0.25);

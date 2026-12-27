@@ -1,10 +1,10 @@
 import { ARENA, RULES } from '../rules';
-import type { Blow, Body, Move } from './figure';
-import { placeOf } from './poses';
+import { SHOT_SIZE, placeOf } from './poses';
 import { BONE, BONES, apply } from './skeleton';
+import type { Blow, Body, Move, Tool } from './tools';
 
 /** Les commandes tiennent dans un nombre : facile à envoyer à l'autre joueur. */
-export const KEY = { left: 1, right: 2, jump: 4, guard: 8, quick: 16, heavy: 32, swap: 64 } as const;
+export const KEY = { left: 1, right: 2, jump: 4, guard: 8, quick: 16, heavy: 32, down: 64 } as const;
 
 export type Act = 'free' | 'quick' | 'heavy' | 'hurt' | 'ko';
 export interface Fighter {
@@ -12,54 +12,48 @@ export interface Fighter {
   /** 1 : regarde à droite. */
   face: 1 | -1;
   hp: number;
-  /** La vie au départ : 100, plus le scotch. */
-  most: number;
   act: Act;
   /** Battements passés dans `act`. */
   t: number;
   /** Combien de temps dure une douleur. */
   stun: number;
   guard: boolean;
+  /** Accroupi. Le coup donné ainsi est bas, et la garde aussi. */
+  low: boolean;
   /** Le coup en cours a déjà touché. */
   landed: boolean;
-  /** Arme en main ; -1 pour les poings. */
-  weapon: number;
-  /** Battements avant que l'arme soit de nouveau prête. */
+  /** Battements avant que l'arme ou le sort soit de nouveau prêt. */
   load: number;
-  /** Le coup en cours est donné avec l'arme, pas avec les poings ou les pieds. */
+  /** Le coup en cours est donné avec l'arme ou le sort, pas avec les poings ou les pieds. */
   armed: boolean;
   walk: number;
   keys: number;
 }
+/** Un sort en vol. */
+/** `who` : à qui il profite ; `from` : qui l'a dessiné. Les deux diffèrent quand il a été renvoyé. */
+export interface Shot { who: number; from: number; x: number; y: number; vx: number; vy: number; heavy: boolean; low: boolean; age: number }
 /** Tout l'état d'un combat, en simples nombres : il s'envoie, se copie et se rejoue. */
-export interface World { tick: number; left: number; freeze: number; over: boolean; f: [Fighter, Fighter] }
+export interface World { tick: number; left: number; freeze: number; over: boolean; f: [Fighter, Fighter]; shots: Shot[] }
 
 export type FightEvent =
   | { kind: 'hit' | 'guard'; who: number; x: number; y: number; damage: number }
   | { kind: 'swing'; who: number; weight: number }
-  | { kind: 'jump' | 'land' | 'swap' | 'ready' | 'ko'; who: number };
+  | { kind: 'jump' | 'land' | 'ready' | 'cast' | 'return' | 'ko'; who: number };
 
-const fresh = (x: number, face: 1 | -1, weapons: number, hp: number): Fighter => ({
-  x, y: ARENA.ground, vx: 0, vy: 0, face, hp, most: hp, act: 'free', t: 0, stun: 0, guard: false, landed: false, weapon: weapons - 1, load: 0, armed: false, walk: 0, keys: 0,
+const fresh = (x: number, face: 1 | -1): Fighter => ({
+  x, y: ARENA.ground, vx: 0, vy: 0, face, hp: RULES.health, act: 'free', t: 0, stun: 0, guard: false, low: false, landed: false, load: 0, armed: false, walk: 0, keys: 0,
 });
-/** Combien de manches de retard : autant de morceaux de scotch. */
-export const lateBy = (wins: readonly [number, number], who: number) => Math.max(0, wins[1 - who] - wins[who]);
-/** On commence avec la dernière arme dessinée en main. */
-export const newWorld = (bodies: [Body, Body], wins: readonly [number, number] = [0, 0]): World => ({
-  tick: 0, left: RULES.roundSeconds * 60, freeze: 0, over: false,
-  f: [fresh(ARENA.width * 0.3, 1, bodies[0].weapons.length, RULES.health + RULES.tape * lateBy(wins, 0)), fresh(ARENA.width * 0.7, -1, bodies[1].weapons.length, RULES.health + RULES.tape * lateBy(wins, 1))],
+export const newWorld = (): World => ({
+  tick: 0, left: RULES.roundSeconds * 60, freeze: 0, over: false, shots: [], f: [fresh(ARENA.width * 0.3, 1), fresh(ARENA.width * 0.7, -1)],
 });
 
-export const moveOf = (f: Fighter, body: Body, blow: Blow): Move => (f.armed ? body.weapons[f.weapon].moves : RULES.bare)[blow];
-/** Une main prise par l'arme qui recharge : on tape du pied. */
-export const kicks = (f: Fighter) => f.act === 'heavy' || f.weapon >= 0;
+export const moveOf = (f: Fighter, body: Body, blow: Blow): Move => (f.armed && body.tool ? body.tool.moves : RULES.bare)[blow];
+/** Une main prise par l'arme qui recharge : on tape du pied. Un sort laisse les mains libres. */
+export const kicks = (f: Fighter, body: Body) => f.act === 'heavy' || body.tool?.kind === 'weapon';
 export const grounded = (f: Fighter) => f.y >= ARENA.ground;
 
-/** Le plus en forme, à proportion de sa vie de départ. -1 : égalité. */
-export const winnerOf = ({ f: [a, b] }: World) => {
-  const gap = a.hp * b.most - b.hp * a.most;
-  return gap === 0 ? -1 : gap > 0 ? 0 : 1;
-};
+/** -1 : égalité. */
+export const winnerOf = ({ f: [a, b] }: World) => (a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1);
 
 /** Un battement de combat. Rien d'autre ne change `world`. */
 export function step(world: World, keys: [number, number], bodies: [Body, Body]): FightEvent[] {
@@ -70,19 +64,24 @@ export function step(world: World, keys: [number, number], bodies: [Body, Body])
     world.freeze--;
     return events;
   }
-  world.f.forEach((f, i) => move(f, world.f[1 - i], i, world.over ? 0 : keys[i], bodies[i], events));
+  world.f.forEach((f, i) => move(f, world.f[1 - i], i, world.over ? 0 : keys[i], bodies[i], world, events));
   part(world.f);
   // Deux coups au même instant : chacun son tour d'avoir la priorité, sinon l'hôte serait avantagé.
-  for (const i of world.tick % 2 ? [0, 1] : [1, 0]) strike(world, i, bodies, world.f[i], events);
   if (!world.over) {
+    for (const i of world.tick % 2 ? [0, 1] : [1, 0]) strike(world, i, bodies, world.f[i], events);
+    fly(world, bodies, events);
     if (world.left > 0) world.left--;
     // À égalité au bout du temps, le prochain coup décide.
-    if (world.f.some((f) => f.hp <= 0) || (world.left === 0 && winnerOf(world) !== -1)) world.over = true;
+    if (world.f.some((f) => f.hp <= 0) || (world.left === 0 && winnerOf(world) !== -1)) {
+      world.over = true;
+      world.shots = [];
+    }
   }
   return events;
 }
 
-function move(f: Fighter, other: Fighter, who: number, keys: number, body: Body, events: FightEvent[]) {
+function move(f: Fighter, other: Fighter, who: number, keys: number, body: Body, world: World, events: FightEvent[]) {
+  const { tool } = body;
   const pressed = keys & ~f.keys, onGround = grounded(f);
   f.keys = keys;
   f.t++;
@@ -91,37 +90,39 @@ function move(f: Fighter, other: Fighter, who: number, keys: number, body: Body,
     const m = moveOf(f, body, f.act);
     // Le coup lourd emporte vers l'avant.
     if (f.t === m.windup) {
-      if (onGround) f.vx = f.face * (f.act === 'heavy' ? 9 : 4);
-      events.push({ kind: 'swing', who, weight: f.armed ? body.weapons[f.weapon].weight : 0 });
+      if (f.armed && tool?.kind === 'spell') {
+        cast(world, who, f, body, tool);
+        events.push({ kind: 'cast', who });
+      } else {
+        if (onGround) f.vx = f.face * (f.act === 'heavy' ? 9 : 4);
+        events.push({ kind: 'swing', who, weight: f.armed && tool ? tool.weight : 0 });
+      }
     }
     if (f.t >= m.windup + m.active + m.recover) rest(f);
   } else if (f.act === 'hurt' && f.t >= f.stun) rest(f);
 
   f.guard = f.act === 'free' && onGround && !!(keys & KEY.guard);
+  // On garde sa hauteur pendant tout un coup.
+  if (f.act !== 'quick' && f.act !== 'heavy') f.low = f.act === 'free' && onGround && !!(keys & KEY.down);
   if (f.act === 'free') {
     if (Math.abs(other.x - f.x) > 8 && onGround) f.face = other.x > f.x ? 1 : -1;
-    const drag = 1 - RULES.weapon.drag * (body.weapons[f.weapon]?.weight ?? 0);
-    const want = f.guard ? 0 : ((keys & KEY.right ? 1 : 0) - (keys & KEY.left ? 1 : 0)) * RULES.walk * drag;
+    const drag = 1 - RULES.weapon.drag * (tool?.weight ?? 0);
+    const want = f.guard ? 0 : (f.low ? RULES.crawl : 1) * ((keys & KEY.right ? 1 : 0) - (keys & KEY.left ? 1 : 0)) * RULES.walk * drag;
     f.vx += (want - f.vx) * (onGround ? 0.35 : 0.12);
     if (onGround) f.walk += Math.abs(f.vx) * 0.034;
     if (pressed & KEY.jump && onGround && !f.guard) {
       f.vy = -RULES.jump;
       events.push({ kind: 'jump', who });
     }
-    if (pressed & KEY.swap && body.weapons.length) {
-      f.weapon = f.weapon + 1 >= body.weapons.length ? -1 : f.weapon + 1;
-      events.push({ kind: 'swap', who });
-    }
     const blow = pressed & KEY.heavy ? 'heavy' : pressed & KEY.quick ? 'quick' : null;
     if (blow) {
       f.act = blow;
       f.t = 0;
       f.landed = f.guard = false;
-      const weapon = body.weapons[f.weapon];
-      f.armed = !!weapon && f.load === 0;
-      if (f.armed) {
+      f.armed = !!tool && f.load === 0;
+      if (tool && f.armed) {
         const m = moveOf(f, body, blow);
-        f.load = m.windup + m.active + m.recover + weapon.reload;
+        f.load = m.windup + m.active + m.recover + tool.reload;
       }
     }
   } else if (onGround) f.vx *= f.act === 'ko' ? 0.9 : 0.86;
@@ -153,28 +154,64 @@ function part([a, b]: [Fighter, Fighter]) {
   b.x = Math.max(ARENA.margin, Math.min(ARENA.width - ARENA.margin, b.x + push));
 }
 
+/** Le sort quitte la main. Lancé debout, il passe au-dessus de quelqu'un d'accroupi. */
+function cast(world: World, who: number, f: Fighter, body: Body, tool: Tool) {
+  const [x] = placeOf(f, body, world.tick).hand, heavy = f.act === 'heavy', { lob } = RULES.spell;
+  world.shots.push({ who, from: who, x: x + f.face * 20, y: f.y - (f.low ? 70 : 195), vx: f.face * tool.speed * (heavy ? lob.speed : 1), vy: heavy ? -lob.up : 0, heavy, low: f.low, age: 0 });
+}
+
+function fly(world: World, bodies: [Body, Body], events: FightEvent[]) {
+  world.shots = world.shots.filter((s) => {
+    const tool = bodies[s.from].tool, other = world.f[1 - s.who];
+    s.age++;
+    if (s.heavy) s.vy += RULES.spell.lob.gravity;
+    s.x += s.vx;
+    s.y += s.vy;
+    if (!tool || s.x < -120 || s.x > ARENA.width + 120 || s.y > ARENA.ground - 10) return false;
+    // Loin de l'autre, inutile de regarder de près. Après un K.-O., plus rien ne touche.
+    if (Math.abs(s.x - other.x) > 260 || world.f.some((f) => f.hp <= 0)) return true;
+    tool.place([s.x, s.y], turnOf(s), SHOT_SIZE, Math.sign(s.vx));
+    const at = touch(tool.tips(), 9, other, bodies[1 - s.who], world.tick);
+    if (!at) return true;
+    land(world, s.who, tool.moves[s.heavy ? 'heavy' : 'quick'].damage, at, s, s.vx > 0 ? 1 : -1, events);
+    return false;
+  });
+}
+/** Un sort roule en volant. */
+export const turnOf = (s: Shot) => s.age * (s.heavy ? 0.09 : 0.05);
+
 function strike(world: World, who: number, bodies: [Body, Body], f: Fighter, events: FightEvent[]) {
   if ((f.act !== 'quick' && f.act !== 'heavy') || f.landed) return;
-  const m = moveOf(f, bodies[who], f.act), other = world.f[1 - who];
-  if (f.t < m.windup || f.t >= m.windup + m.active || other.act === 'ko') return;
-  const target = placeOf(other, bodies[1 - who], world.tick);
-  bodies[1 - who].figure.bend(target.bones);
+  const body = bodies[who], m = moveOf(f, body, f.act), weapon = f.armed ? body.tool : null, other = world.f[1 - who];
+  if (weapon?.kind === 'spell' || f.t < m.windup || f.t >= m.windup + m.active) return;
   // Une arme va vite : on regarde aussi entre deux battements.
   for (let sub = 0; sub < 3; sub++) {
-    const at = touch({ ...f, t: f.t + sub / 3 }, bodies[who], bodies[1 - who], target.bones, world.tick);
-    if (at) return land(world, who, m.damage, at, events);
+    const now = { ...f, t: f.t + sub / 3 }, place = placeOf(now, body, world.tick);
+    weapon?.place(place.hand, place.blade, place.size, f.face);
+    const tips = weapon ? weapon.tips() : [...(kicks(f, body) ? place.foot : place.hand)];
+    // Bien visé, un coup renvoie le sort de l'autre.
+    for (const s of world.shots) if (s.who !== who && near(tips, s.x, s.y, weapon ? 42 : 52)) {
+      s.who = who;
+      s.vx *= -1.15;
+      s.vy = s.heavy ? -RULES.spell.lob.up : 0;
+      events.push({ kind: 'return', who });
+    }
+    const at = other.act === 'ko' ? null : touch(tips, weapon ? 13 : RULES.fist, other, bodies[1 - who], world.tick);
+    if (!at) continue;
+    f.landed = true;
+    return land(world, who, m.damage, at, { heavy: f.act === 'heavy', low: f.low }, f.face, events);
   }
 }
 
-/** Là où le crayon de l'un touche le crayon de l'autre, ou son cœur. */
-function touch(f: Fighter, mine: Body, theirs: Body, bones: ReturnType<typeof placeOf>['bones'], tick: number): [number, number] | null {
-  const place = placeOf(f, mine, tick), weapon = f.armed ? mine.weapons[f.weapon] : null;
-  const tips: number[] = [];
-  if (weapon) {
-    weapon.hold(place.hand, place.blade, place.size, f.face);
-    for (const line of weapon.lines) for (let i = 0; i < line.points.length; i += 4) tips.push(line.points[i], line.points[i + 1]);
-  } else tips.push(...(kicks(f) ? place.foot : place.hand));
-  const reach = weapon ? 13 : RULES.fist;
+function near(tips: ArrayLike<number>, x: number, y: number, reach: number) {
+  for (let t = 0; t < tips.length; t += 2) if ((tips[t] - x) ** 2 + (tips[t + 1] - y) ** 2 < reach ** 2) return true;
+  return false;
+}
+
+/** Là où ces points touchent le crayon de l'autre, ou son cœur. */
+function touch(tips: number[], reach: number, other: Fighter, theirs: Body, tick: number): [number, number] | null {
+  const { bones } = placeOf(other, theirs, tick);
+  theirs.figure.bend(bones);
   // Le cœur : même un tout petit dessin peut être touché.
   const hearts = [BONE.torso, BONE.head].flatMap((b) => [0.15, 0.5, 0.85].map((k) => {
     const { from, to } = BONES[b];
@@ -183,36 +220,33 @@ function touch(f: Fighter, mine: Body, theirs: Body, bones: ReturnType<typeof pl
   for (let t = 0; t < tips.length; t += 2) {
     const x = tips[t], y = tips[t + 1];
     for (const [hx, hy] of hearts) if ((hx - x) ** 2 + (hy - y) ** 2 < (reach + 16) ** 2) return [x, y];
-    for (const { points } of theirs.figure.lines) for (let i = 0; i < points.length; i += 4) {
-      if ((points[i] - x) ** 2 + (points[i + 1] - y) ** 2 < reach ** 2) return [x, y];
-    }
+    for (const { points } of theirs.figure.lines) if (near(points, x, y, reach)) return [x, y];
   }
   return null;
 }
 
-function land(world: World, who: number, damage: number, [x, y]: [number, number], events: FightEvent[]) {
-  const f = world.f[who], other = world.f[1 - who], heavy = f.act === 'heavy';
-  // La garde arrête les coups rapides venus de face. Le coup lourd la perce.
-  const parried = other.guard && !heavy && other.face !== f.face;
+function land(world: World, who: number, damage: number, [x, y]: [number, number], { heavy, low }: { heavy: boolean; low: boolean }, way: 1 | -1, events: FightEvent[]) {
+  const f = world.f[who], other = world.f[1 - who];
+  // La garde arrête les coups rapides venus de face, à la bonne hauteur. Le coup lourd la perce.
+  const parried = other.guard && !heavy && other.low === low && other.face !== way;
   const dealt = parried ? Math.max(1, Math.round(damage * RULES.guardLeak)) : damage;
-  f.landed = true;
   other.hp = Math.max(0, other.hp - dealt);
   world.freeze = parried ? 3 : Math.min(11, 4 + Math.round(damage / 4));
   events.push({ kind: parried ? 'guard' : 'hit', who: 1 - who, x, y, damage: dealt });
   if (other.hp === 0) {
     other.act = 'ko';
     other.t = 0;
-    other.vx = f.face * 9;
+    other.vx = way * 9;
     other.vy = -9;
     events.push({ kind: 'ko', who: 1 - who });
   } else if (parried) {
-    f.vx = -f.face * 7;
-    other.vx = f.face * 4;
+    if (f.landed) f.vx = -way * 7;
+    other.vx = way * 4;
   } else {
     other.act = 'hurt';
     other.t = 0;
     other.stun = 13 + Math.round(damage * 0.6);
-    other.vx = f.face * (5 + damage * 0.4);
+    other.vx = way * (5 + damage * 0.4);
     other.vy = -(2 + damage * 0.25);
   }
 }

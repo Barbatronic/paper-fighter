@@ -1,8 +1,7 @@
 /** Un trait : une couleur de la trousse, une épaisseur, et des points x, y à la suite. */
 export interface Stroke { color: number; width: number; points: number[] }
 export type Drawing = Stroke[];
-/** `stub` : la petite arme du perdant, faite avec un bout de crayon. */
-export type SheetKind = 'fighter' | 'weapon' | 'stub';
+export type SheetKind = 'fighter' | 'weapon' | 'spell';
 
 export const COLORS: readonly [string, string][] = [
   ['#3b3631', 'Crayon gris'], ['#b8503f', 'Rouge brique'], ['#d59a3a', 'Ocre'], ['#6d8a55', 'Vert'],
@@ -13,7 +12,7 @@ export const WIDTHS: readonly [number, string][] = [[6, 'Fin'], [14, 'Feutre'], 
 export const SHEETS = {
   fighter: { width: 600, height: 700 },
   weapon: { width: 600, height: 700 },
-  stub: { width: 600, height: 700 },
+  spell: { width: 600, height: 700 },
 } as const;
 
 /** L'endroit de la feuille où la main tient l'arme. */

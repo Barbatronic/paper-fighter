@@ -26,6 +26,7 @@ export class Effects {
   }
 
   add(event: FightEvent, colors: number[]) {
+    if (event.kind === 'return') this.shouts.push({ x: ARENA.width / 2, y: 210, text: 'Retour à l’envoyeur !', age: 0, tilt: -0.05, color: '#80638f', size: 44 });
     if (event.kind !== 'hit' && event.kind !== 'guard') return;
     const { x, y, damage } = event, hard = damage >= 13, hit = event.kind === 'hit';
     if (hit) this.shake = Math.min(15, damage * 0.7);

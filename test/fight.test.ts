@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Drawing, inkOf, readDrawing } from '../src/drawing/ink';
 import { stickman } from '../src/drawing/doodles';
-import { Body, bodyOf, weightOf } from '../src/fight/figure';
+import { Body, ToolKind, bodyOf, weightOf } from '../src/fight/tools';
 import { FightEvent, KEY, World, newWorld, step, winnerOf } from '../src/fight/world';
 import { ARENA, RULES } from '../src/rules';
 
 const stick = (top: number): Drawing => [{ color: 0, width: 6, points: [300, 600, 300, top] }];
 const heavyClub = (): Drawing => [{ color: 0, width: 34, points: Array.from({ length: 40 }, (_, i) => [i % 2 ? 380 : 220, 600 - i * 12]).flat() }];
-const bodies = (a: Drawing[] = [], b: Drawing[] = []): [Body, Body] => [bodyOf({ fighter: stickman(), weapons: a }), bodyOf({ fighter: stickman(), weapons: b })];
+const body = (drawing?: Drawing, kind: ToolKind = 'weapon') => bodyOf({ fighter: stickman(), tool: drawing ? { kind, drawing } : null });
+const bodies = (a?: Drawing, b?: Drawing): [Body, Body] => [body(a), body(b)];
+const ball = (): Drawing => [{ color: 1, width: 14, points: [200, 300, 400, 300, 400, 500, 200, 500, 200, 300] }];
+const mages = (): [Body, Body] => [body(ball(), 'spell'), body(ball(), 'spell')];
 
 /** Joue `ticks` battements avec les mêmes touches, et rend ce qui s'est passé. */
 function play(world: World, both: [Body, Body], ticks: number, a = 0, b = 0) {
@@ -15,8 +18,8 @@ function play(world: World, both: [Body, Body], ticks: number, a = 0, b = 0) {
   for (let i = 0; i < ticks; i++) events.push(...step(world, [a, b], both));
   return events;
 }
-const facing = (both: [Body, Body], gap: number) => {
-  const world = newWorld(both);
+const facing = (_: [Body, Body], gap: number) => {
+  const world = newWorld();
   world.f[0].x = 600;
   world.f[1].x = 600 + gap;
   return world;
@@ -33,7 +36,7 @@ describe('les coups', () => {
   });
 
   it('un coup ne touche qu’une fois, même en gardant la touche', () => {
-    const both = bodies([heavyClub()]), world = facing(both, 150);
+    const both = bodies(heavyClub()), world = facing(both, 150);
     expect(play(world, both, 120, KEY.quick).filter((e) => e.kind === 'hit')).toHaveLength(1);
   });
 
@@ -41,7 +44,7 @@ describe('les coups', () => {
     const reach = (top: number) => {
       let best = 0;
       for (let gap = 80; gap < 450; gap += 10) {
-        const both = bodies([stick(top)]), world = facing(both, gap);
+        const both = bodies(stick(top)), world = facing(both, gap);
         play(world, both, 40, KEY.quick);
         if (lost(world, 1)) best = gap;
       }
@@ -51,8 +54,8 @@ describe('les coups', () => {
   });
 
   it('la garde arrête le coup rapide, le coup lourd la perce', () => {
-    for (const weapons of [[], [stick(200)]]) {
-      const both = bodies(weapons), a = facing(both, 120), b = facing(both, 120);
+    for (const weapon of [undefined, stick(200)]) {
+      const both = bodies(weapon), a = facing(both, 120), b = facing(both, 120);
       play(a, both, 5, 0, KEY.guard);
       play(a, both, 30, KEY.quick, KEY.guard);
       play(b, both, 5, 0, KEY.guard);
@@ -63,8 +66,27 @@ describe('les coups', () => {
     }
   });
 
+  it('garde haute contre coup haut, garde basse contre coup bas', () => {
+    const hurt = (attack: number, guard: number) => {
+      const both = bodies(), world = facing(both, 95);
+      play(world, both, 5, attack & KEY.down, KEY.guard | guard);
+      play(world, both, 30, attack, KEY.guard | guard);
+      return lost(world, 1);
+    };
+    const high = KEY.quick, low = KEY.quick | KEY.down, full = RULES.bare.quick.damage;
+    expect(hurt(low, 0)).toBe(full);
+    expect(hurt(low, KEY.down)).toBeLessThan(full);
+    expect(hurt(high, 0)).toBeLessThan(full);
+  });
+
+  it('se baisser évite un sort lancé debout', () => {
+    const both = mages(), world = facing(both, 450);
+    play(world, both, 130, KEY.quick, KEY.down);
+    expect(lost(world, 1)).toBe(0);
+  });
+
   it('marche aussi vers la gauche', () => {
-    const both = bodies([], [stick(200)]), world = facing(both, 130);
+    const both = bodies(undefined, stick(200)), world = facing(both, 130);
     play(world, both, 40, 0, KEY.quick);
     expect(lost(world, 0)).toBeGreaterThan(0);
   });
@@ -72,14 +94,14 @@ describe('les coups', () => {
 
 describe('les armes', () => {
   it('plus de crayon : plus fort et plus lent', () => {
-    const [light, heavy] = [bodyOf({ fighter: [], weapons: [stick(200)] }), bodyOf({ fighter: [], weapons: [heavyClub()] })].map((b) => b.weapons[0]);
+    const [light, heavy] = [body(stick(200)), body(heavyClub())].map((b) => b.tool!);
     expect(heavy.moves.quick.damage).toBeGreaterThan(light.moves.quick.damage);
     expect(heavy.moves.quick.windup).toBeGreaterThan(light.moves.quick.windup);
     expect(weightOf(heavyClub())).toBeLessThanOrEqual(1);
   });
 
   it('une arme se recharge : en attendant, on donne des coups de pied', () => {
-    const both = bodies([heavyClub()]), world = facing(both, 600), weapon = both[0].weapons[0];
+    const both = bodies(heavyClub()), world = facing(both, 600), weapon = both[0].tool!;
     play(world, both, 1, KEY.quick);
     expect(world.f[0].armed).toBe(true);
     const { windup, active, recover } = weapon.moves.quick;
@@ -91,11 +113,40 @@ describe('les armes', () => {
     expect(world.f[0].armed).toBe(true);
   });
 
-  it('on change d’arme, jusqu’aux poings', () => {
-    const both = bodies([stick(200), stick(100)]), world = newWorld(both);
-    expect(world.f[0].weapon).toBe(1);
-    play(world, both, 2, KEY.swap);
-    expect(world.f[0].weapon).toBe(-1);
+});
+
+describe('les sorts', () => {
+  it('traversent la page et touchent de loin', () => {
+    const both = mages(), world = facing(both, 500);
+    const events = play(world, both, 120, KEY.quick);
+    expect(events.some((e) => e.kind === 'cast')).toBe(true);
+    expect(lost(world, 1)).toBeGreaterThan(5);
+    expect(world.shots).toHaveLength(0);
+  });
+
+  it('la garde arrête le sort rapide', () => {
+    const both = mages(), world = facing(both, 400);
+    play(world, both, 120, KEY.quick, KEY.guard);
+    expect(lost(world, 1)).toBeGreaterThan(0);
+    expect(lost(world, 1)).toBeLessThan(5);
+  });
+
+  it('un coup bien placé renvoie le sort', () => {
+    const both = bodies(stick(150)), world = facing(both, 420);
+    both[1] = body(ball(), 'spell');
+    world.shots.push({ who: 1, from: 1, x: 800, y: 470, vx: -9, vy: 0, heavy: false, low: false, age: 0 });
+    const events = play(world, both, 80, KEY.quick);
+    expect(events.some((e) => e.kind === 'return')).toBe(true);
+    expect(lost(world, 0)).toBe(0);
+    expect(lost(world, 1)).toBeGreaterThan(0);
+  });
+
+  it('un K.-O. ne peut pas être double', () => {
+    const both = mages(), world = facing(both, 300);
+    for (const f of world.f) f.hp = 1;
+    play(world, both, 120, KEY.quick, KEY.quick);
+    expect(world.over).toBe(true);
+    expect(world.f.filter((f) => f.hp === 0)).toHaveLength(1);
   });
 });
 
@@ -110,7 +161,7 @@ describe('la manche', () => {
   });
 
   it('au bout du temps, le plus en forme gagne ; à égalité on continue', () => {
-    const both = bodies(), world = newWorld(both);
+    const both = bodies(), world = newWorld();
     play(world, both, RULES.roundSeconds * 60 + 60);
     expect(world.over).toBe(false);
     world.f[0].hp -= 5;
@@ -119,16 +170,8 @@ describe('la manche', () => {
     expect(winnerOf(world)).toBe(1);
   });
 
-  it('le perdant repart recollé, et le temps compte à proportion', () => {
-    const both = bodies(), world = newWorld(both, [2, 0]);
-    expect(world.f.map((f) => f.hp)).toEqual([RULES.health, RULES.health + 2 * RULES.tape]);
-    expect(winnerOf(world)).toBe(-1);
-    world.f[1].hp -= 10;
-    expect(winnerOf(world)).toBe(0);
-  });
-
   it('se rejoue à l’identique : la prédiction de l’invité en dépend', () => {
-    const both = bodies([stick(150)]);
+    const both = bodies(stick(150));
     const run = () => {
       const world = facing(both, 200);
       for (let i = 0; i < 400; i++) step(world, [(i * 7919) % 128, (i * 104729) % 128], both);
@@ -147,7 +190,7 @@ describe('les dessins venus du réseau', () => {
     expect(readDrawing([{ color: 0, width: 6, points: [1, NaN, 1e9, 4] }])).toEqual([{ color: 0, width: 6, points: [1, 0, 750, 4] }]);
   });
   it('une feuille blanche donne quand même un bonhomme', () => {
-    expect(bodyOf({ fighter: [], weapons: [] }).figure.lines.length).toBeGreaterThan(3);
+    expect(bodyOf({ fighter: [], tool: null }).figure.lines.length).toBeGreaterThan(3);
     expect(inkOf([])).toBe(0);
   });
 });

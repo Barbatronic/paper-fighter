@@ -59,8 +59,6 @@ h2 { font: 34px/1 'Caveat Brush', cursive; margin: 0; }
 #desk-time.soon { color: #ffd08a; animation: pulse 1s infinite; }
 .work { display: flex; gap: 22px; align-items: center; min-height: 0; }
 #sheet { height: min(calc(100dvh - 90px), 860px); max-width: calc(100vw - 260px); aspect-ratio: 6 / 7; object-fit: contain; touch-action: none; cursor: crosshair; box-shadow: 0 8px 26px #0006; rotate: 0deg; }
-.watching #sheet { cursor: default; }
-.watching aside { display: none; }
 aside { width: 210px; display: grid; gap: 14px; background: var(--cut); padding: 16px; box-shadow: 0 6px 18px #0004; }
 #colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #colors button { aspect-ratio: 1; padding: 0; background: var(--tint); border-radius: 50% 46% 52% 47%; }
@@ -72,9 +70,16 @@ aside { width: 210px; display: grid; gap: 14px; background: var(--cut); padding:
 .bar { height: 14px; border: 2px solid var(--ink); border-radius: 8px 5px 9px 4px; position: relative; }
 #ink { display: block; height: 100%; background: repeating-linear-gradient(115deg, var(--blue) 0 4px, #7d9db6 4px 7px); }
 #weight { position: absolute; top: -7px; width: 8px; height: 24px; margin-left: -4px; background: var(--red); border-radius: 4px; transition: left 0.2s; }
-[data-kind='fighter'] .balance, [data-kind='stub'] .balance { display: none; }
+[data-kind='fighter'] .balance { display: none; }
 .edit { display: flex; gap: 6px; }
 .edit button { flex: 1; padding: 6px 4px; font-size: 16px; }
+
+/* Arme ou sort ? */
+#chooser { position: fixed; inset: 0; background: #8d8577f2; color: var(--cut); display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; }
+#chooser div { display: flex; gap: 26px; }
+#chooser button { color: var(--ink); font: 32px/1 'Caveat Brush', cursive; display: grid; gap: 8px; justify-items: center; padding: 14px 18px 18px; }
+#chooser canvas { height: min(350px, 50dvh); max-width: 38vw; object-fit: contain; }
+#chooser-time { font: 40px/1 'Caveat Brush', cursive; }
 
 /* Annonces */
 #banner { position: fixed; top: 34%; left: 50%; translate: -50% -50%; text-align: center; padding: 10px 44px 16px; background: var(--cut); box-shadow: 0 8px 24px #0004; rotate: -2deg; animation: slap 0.28s ease-out; pointer-events: none; max-width: 94vw; }
@@ -85,11 +90,21 @@ nav { position: fixed; right: 10px; bottom: 8px; display: flex; gap: 8px; align-
 nav button { padding: 3px 12px; }
 #version { color: var(--ink); opacity: 0.6; }
 
+/* Rappel des touches, sous les pieds de son combattant */
+.keys { display: none; position: fixed; bottom: 8px; left: 14px; grid-template-columns: repeat(3, auto); gap: 3px 14px; font-size: 16px; pointer-events: none; }
+#keys-1 { left: auto; right: 14px; }
+.fighting #desk[hidden] ~ #chooser[hidden] ~ .keys { display: grid; }
+.keys span { white-space: nowrap; }
+kbd { display: inline-block; font: inherit; line-height: 1.25; background: var(--cut); border: 2px solid var(--ink); border-radius: 9px 5px 8px 4px; padding: 0 7px; margin-right: 6px; }
+.fighting #desk[hidden] ~ #chooser[hidden] ~ nav { right: 50%; translate: 50% 0; }
+
 /* Boutons pour les pouces */
 #pad { display: none; position: fixed; inset: auto 10px 44px; justify-content: space-between; align-items: end; pointer-events: none; }
 #pad div { display: flex; gap: 8px; }
 #pad button { pointer-events: auto; min-width: 62px; height: 62px; padding: 0 8px; opacity: 0.85; touch-action: none; }
-@media (pointer: coarse) { .fighting #desk[hidden] ~ #pad { display: flex; } }
+@media (pointer: coarse) {
+  .fighting #desk[hidden] ~ #chooser[hidden] ~ .keys { display: none; }
+  .fighting #desk[hidden] ~ #chooser[hidden] ~ #pad { display: flex; } }
 
 @media (max-width: 720px) {
   h1 { font-size: 60px; }

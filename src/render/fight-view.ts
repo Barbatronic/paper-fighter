@@ -1,13 +1,15 @@
 import type { Body } from '../fight/figure';
 import { placeOf, poseOf } from '../fight/poses';
-import { Pose, blend } from '../fight/skeleton';
-import { FightEvent, World } from '../fight/world';
+import { BONES, Matrix, Pose, apply, blend } from '../fight/skeleton';
+import { FightEvent, World, lateBy } from '../fight/world';
 import { ARENA, RULES } from '../rules';
 import { Effects, lettering } from './effects';
 import { paintPage } from './page';
-import { INK, boilFrame, drawCutout, grain, ring, sketchLine } from './pencil';
+import { INK, boilFrame, drawCutout, drawInk, partOf, grain, ring, sketchLine } from './pencil';
 
 export interface Score { names: [string, string]; wins: [number, number] }
+/** Longueur d'une barre de 100 points de vie. Le scotch l'allonge vers le milieu. */
+const LONG = 340;
 const RED = '#b8503f', BLUE = '#4f7696';
 
 /** Dessine un combat. Ne décide de rien. */
@@ -18,7 +20,7 @@ export class FightView {
   private paper: CanvasPattern;
   private poses: [Pose | null, Pose | null] = [null, null];
   /** La vie affichée rattrape la vraie : on voit ce qu'on vient de perdre. */
-  private shown = [RULES.health, RULES.health];
+  private shown = [1, 1];
   private scale = 1;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -38,7 +40,7 @@ export class FightView {
 
   reset(clean = false) {
     this.poses = [null, null];
-    this.shown = [RULES.health, RULES.health];
+    this.shown = [1, 1];
     if (clean) this.effects.clear();
   }
 
@@ -58,7 +60,7 @@ export class FightView {
     this.leaves(seconds);
     // Celui qui frappe passe devant.
     const order = world.f[0].act === 'free' || world.f[0].act === 'hurt' || world.f[0].act === 'ko' ? [0, 1] : [1, 0];
-    for (const i of order) this.fighter(world, bodies, i, frame);
+    for (const i of order) this.fighter(world, bodies, i, frame, score ? lateBy(score.wins, i) : 0);
     effects.draw(c);
     if (score) this.board(world, bodies, score, frame);
     c.fillStyle = this.paper;
@@ -67,7 +69,7 @@ export class FightView {
     c.globalAlpha = 1;
   }
 
-  private fighter(world: World, bodies: [Body, Body], i: number, frame: number) {
+  private fighter(world: World, bodies: [Body, Body], i: number, frame: number, tapes: number) {
     const { c } = this, f = world.f[i], body = bodies[i];
     const wanted = poseOf(f, body, world.tick), last = this.poses[i];
     const shown = (this.poses[i] = last ? blend(last, wanted, f.act === 'quick' || f.act === 'heavy' ? 0.85 : 0.35) : wanted);
@@ -76,16 +78,39 @@ export class FightView {
     const high = Math.max(0.3, 1 - (ARENA.ground - f.y) / 260);
     for (let k = 0; k < 5; k++) sketchLine(c, [f.x - 46 * high + k * 5, ARENA.ground + 6 + k * 4, f.x + 46 * high - k * 6, ARENA.ground + 5 + k * 4], { alpha: 0.2, passes: 1, width: 2 });
     // Plus il est blessé, plus le trait tremble et s'efface.
-    const hurt = 1 - f.hp / RULES.health, look = { size: place.size / 0.85, frame, shake: 0.9 + hurt * 2.6, fade: 1 - hurt * 0.4 };
+    const hurt = 1 - f.hp / f.most, look = { size: place.size / 0.85, frame, shake: 0.9 + hurt * 2.6, fade: 1 - hurt * 0.4 };
     body.figure.bend(place.bones);
     const weapon = body.weapons[f.weapon];
     weapon?.hold(place.hand, place.blade, place.size, f.face);
-    if (weapon) drawCutout(c, weapon.lines, { size: place.size, frame, shake: 0.8 });
+    if (weapon) {
+      // L'arme qui recharge est une esquisse pâle, redessinée trait par trait.
+      const done = 1 - Math.min(1, f.load / weapon.reload);
+      drawCutout(c, weapon.lines, { size: place.size, frame, shake: 0.8, fade: done < 1 && !(f.armed && f.act !== 'free' && f.act !== 'hurt') ? 0.22 : 1 });
+      if (done > 0 && done < 1) drawInk(c, partOf(weapon.lines, done), { size: place.size, frame, shake: 0.8 });
+    }
     drawCutout(c, body.figure.lines, look);
+    this.tape(place.bones, tapes);
     if (f.guard) sketchLine(c, ring(f.x + f.face * 18, f.y - 135, 82, 150, -1 + (f.face < 0 ? Math.PI : 0), 1 + (f.face < 0 ? Math.PI : 0)), { color: BLUE, alpha: 0.6, width: 4 });
     if (f.act === 'ko' && f.t > 50) for (let k = 0; k < 3; k++) {
       const a = world.tick * 0.06 + k * 2.1;
       lettering(c, '✶', f.x - f.face * 200 + Math.cos(a) * 46, ARENA.ground - 95 + Math.sin(a) * 14, 28, '#d59a3a');
+    }
+  }
+
+  /** Un morceau de scotch par manche de retard : il a été recollé, il tient mieux. */
+  private tape(bones: Matrix[], count: number) {
+    const { c } = this;
+    const spots = [[0, 0.45, 0.5], [1, 0.75, -0.6], [0, 0.85, -0.35]] as const;
+    for (const [bone, along, tilt] of spots.slice(0, count)) {
+      const { from, to } = BONES[bone], m = bones[bone];
+      c.save();
+      c.translate(...apply(m, from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along));
+      c.rotate(Math.atan2(m[1], m[0]) + tilt);
+      c.fillStyle = 'rgba(226,196,120,.72)';
+      c.fillRect(-27, -8, 54, 16);
+      c.fillStyle = 'rgba(255,255,255,.35)';
+      c.fillRect(-27, -5, 54, 4);
+      c.restore();
     }
   }
 
@@ -104,12 +129,12 @@ export class FightView {
 
   /** La vie se gomme de l'extérieur vers le milieu ; les manches se comptent en bâtons. */
   private board(world: World, bodies: [Body, Body], { names, wins }: Score, frame: number) {
-    const { c } = this, long = 420;
+    const { c } = this;
     for (const i of [0, 1]) {
       const f = world.f[i], side = i ? -1 : 1, edge = i ? ARENA.width - 86 : 86, color = i ? BLUE : RED;
-      this.shown[i] += (f.hp - this.shown[i]) * 0.06;
-      const at = (hp: number) => edge + side * long * (1 - hp / RULES.health);
-      const inner = edge + side * long, full = at(f.hp), late = at(Math.max(f.hp, this.shown[i]));
+      this.shown[i] += (f.hp / f.most - this.shown[i]) * 0.06;
+      const long = LONG * (f.most / RULES.health), at = (part: number) => edge + side * long * (1 - part);
+      const inner = edge + side * long, full = at(f.hp / f.most), late = at(Math.max(f.hp / f.most, this.shown[i]));
       const fill = (from: number, to: number, tint: string, alpha: number) => {
         c.beginPath();
         for (let x = Math.min(from, to), k = 0; x < Math.max(from, to); x += 7, k++) c[k ? 'lineTo' : 'moveTo'](x, k % 2 ? 62 : 36);

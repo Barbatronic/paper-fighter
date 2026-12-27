@@ -59,11 +59,14 @@ export class Weapon {
   readonly lines: Line[];
   readonly weight: number;
   readonly moves: Record<Blow, Move>;
+  /** Battements de recharge après un coup. */
+  readonly reload: number;
 
   constructor(drawing: Drawing) {
     this.weight = weightOf(drawing);
     this.lines = lines(Weapon.fit(drawing), 14);
-    const { quick, heavy } = RULES.weapon;
+    const { quick, heavy, reload } = RULES.weapon;
+    this.reload = Math.round(reload.light + (reload.massive - reload.light) * this.weight);
     this.moves = { quick: between(quick.light, quick.massive, this.weight), heavy: between(heavy.light, heavy.massive, this.weight) };
   }
 

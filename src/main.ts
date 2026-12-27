@@ -118,6 +118,8 @@ function backstage(on: boolean) {
 listen($('pad'));
 listenForGesture();
 $('quit').onclick = () => home();
+// Espace fait sauter, pas rappuyer sur le dernier bouton cliqué.
+document.addEventListener('click', (e) => (e.target as Element).closest<HTMLElement>('nav button')?.blur());
 $('sound').onclick = () => ($('sound').textContent = toggleSound() ? 'Son : oui' : 'Son : non');
 $('version').textContent = `proto ${__VERSION__}`;
 backstage(true);

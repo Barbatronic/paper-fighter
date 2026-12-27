@@ -40,15 +40,17 @@ export class Theatre implements Audience {
 
   drawing(who: number, kind: SheetKind, seconds: number) {
     this.hush();
-    if (!this.mine.includes(who)) this.desk.watch({ kind, seconds, title: `${this.names[who]} dessine une arme…` });
+    if (!this.mine.includes(who)) this.desk.watch({ kind, seconds, title: `${this.names[who]} ${kind === 'weapon' ? 'dessine une arme' : 'bricole une petite arme'}…` });
   }
 
-  trait = (count: number, stroke: Stroke | null) => this.desk.trait(count, stroke);
+  trait(who: number, count: number, stroke: Stroke | null) {
+    if (!this.mine.includes(who)) this.desk.trait(count, stroke);
+  }
 
   round({ number, wins, kits }: Round) {
-    this.desk.close();
+    this.desk.abandon();
     this.bodies = [bodyOf(kits[0]), bodyOf(kits[1])];
-    this.world = newWorld(this.bodies);
+    this.world = newWorld(this.bodies, wins);
     this.score = { names: this.names, wins: [...wins] };
     this.view.reset(number === 1);
     document.body.classList.add('fighting');

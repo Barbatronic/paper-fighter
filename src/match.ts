@@ -1,7 +1,6 @@
 import { clock, wait } from './clock';
-import { anyWeapon } from './drawing/doodles';
-import type { OnTrait } from './drawing/desk';
-import { Drawing, SheetKind, inkOf } from './drawing/ink';
+import { anyStub, anyWeapon } from './drawing/doodles';
+import { Drawing, SheetKind, Stroke, inkOf } from './drawing/ink';
 import { Body, Kit, bodyOf, fitFighter } from './fight/figure';
 import { FightEvent, World, newWorld, step, winnerOf } from './fight/world';
 import type { Player } from './players/player';
@@ -16,9 +15,10 @@ export interface Round { number: number; wins: [number, number]; kits: [Kit, Kit
 
 /** Quelqu'un qui regarde la partie : l'écran d'ici, ou celui de l'ami. */
 export interface Audience {
-  /** `who` dessine une arme. */
+  /** `who` commence à dessiner une arme. */
   drawing(who: number, kind: SheetKind, seconds: number): void;
-  trait: OnTrait;
+  /** Un trait de `who` : combien restent sur sa feuille, et le nouveau s'il y en a un. */
+  trait(who: number, count: number, stroke: Stroke | null): void;
   round(round: Round): void;
   state(world: World, events: FightEvent[], live: boolean): void;
   say(banner: Banner): void;
@@ -32,6 +32,7 @@ export class Match {
   private live = false;
   private over: (() => void) | null = null;
   private after = 0;
+  private stubs = [0, 0];
   private stopped = false;
 
   /** `again` : à la fin, garder les combattants (`true`) ou en dessiner d'autres. */
@@ -41,6 +42,7 @@ export class Match {
     for (let keep = false; !this.stopped; keep = await this.again()) {
       this.kits = keep ? [{ ...this.kits[0], weapons: [] }, { ...this.kits[1], weapons: [] }] : await this.fighters();
       const wins: [number, number] = [0, 0];
+      this.stubs = [0, 0];
       for (let number = 1; !this.stopped; number++) {
         const winner: 0 | 1 = await this.round(number, wins);
         if (this.stopped) return;
@@ -54,7 +56,7 @@ export class Match {
           this.tell((a) => a.say({ kind: 'final', winner }));
           break;
         }
-        await this.weapon(winner);
+        await this.arm(winner);
       }
     }
   }
@@ -75,17 +77,24 @@ export class Match {
     return [kit(drawings[0]), kit(drawings[1])];
   }
 
-  private async weapon(who: number) {
-    this.tell((a) => a.drawing(who, 'weapon', RULES.weaponSeconds));
-    const drawing = await this.players[who].draw('weapon', RULES.weaponSeconds, (count, stroke) => this.tell((a) => a.trait(count, stroke)));
-    // Une feuille blanche ? On lui prête quelque chose.
-    this.kits[who].weapons.push(inkOf(drawing) > 60 ? drawing : anyWeapon());
+  /** Le gagnant dessine une vraie arme. Pendant ce temps, le perdant s'en bricole une petite. */
+  private async arm(winner: 0 | 1) {
+    const sheets = [winner, winner ? 0 : 1].map((who) => ({ who, kind: (who === winner ? 'weapon' : 'stub') as SheetKind }));
+    for (const { who, kind } of sheets) this.tell((a) => a.drawing(who, kind, RULES.weaponSeconds));
+    await Promise.all(sheets.map(async ({ who, kind }) => {
+      const drawing = await this.players[who].draw(kind, RULES.weaponSeconds, (count, stroke) => this.tell((a) => a.trait(who, count, stroke)));
+      // Une feuille blanche ? On lui prête quelque chose.
+      const own = inkOf(drawing) > 60, { weapons } = this.kits[who];
+      if (kind === 'weapon') weapons.push(own ? drawing : anyWeapon());
+      // On commence la manche avec la dernière arme de la liste : les petites restent derrière les vraies.
+      else weapons.splice(this.stubs[who]++, 0, own ? drawing : anyStub());
+    }));
   }
 
   private async round(number: number, wins: [number, number]): Promise<0 | 1> {
     if (this.stopped) return 0;
     this.bodies = [bodyOf(this.kits[0]), bodyOf(this.kits[1])];
-    this.world = newWorld(this.bodies);
+    this.world = newWorld(this.bodies, wins);
     this.live = false;
     this.tell((a) => a.round({ number, wins, kits: this.kits }));
     clock.beats.add(this.beat);

@@ -27,6 +27,8 @@ export class Desk {
   private finish: (() => void) | null = null;
   private onTrait: OnTrait = () => {};
   private lastTick = 0;
+  /** La feuille de l'autre : on la regarde dès qu'on a rendu la sienne. */
+  private other: { page: Page; strokes: Drawing; ends: number } | null = null;
   /** Deux joueurs sur le même clavier dessinent chacun leur tour. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -61,6 +63,13 @@ export class Desk {
         const { points } = this.live, [x, y] = this.spot(move);
         if (Math.hypot(x - points[points.length - 2], y - points[points.length - 1]) < 5) continue;
         points.push(x, y);
+        // Un geste très rapide ne donne pas plus de crayon : le bout qui dépasse est coupé.
+        if (this.left < 0) {
+          const n = points.length, long = Math.hypot(x - points[n - 4], y - points[n - 3]);
+          const keep = Math.max(0, 1 + this.left / (0.7 + this.live.width / 20) / long);
+          points.splice(n - 2, 2, points[n - 4] + (x - points[n - 4]) * keep, points[n - 3] + (y - points[n - 3]) * keep);
+          return this.lift();
+        }
         if (points.length % 12 === 0) sound.scratch();
       }
     });
@@ -85,25 +94,37 @@ export class Desk {
 
   /** L'autre dessine : on regarde par-dessus son épaule. */
   watch(page: Page) {
-    if (!this.mine) this.show(page, false);
+    this.other = { page, strokes: [], ends: performance.now() + page.seconds * 1000 };
+    if (!this.mine) this.peek();
   }
 
   trait(count: number, stroke: Stroke | null) {
-    if (this.mine) return;
-    this.strokes.length = Math.min(count, this.strokes.length);
-    if (stroke) this.strokes.push(stroke);
-    sound.scratch();
+    const strokes = this.other?.strokes;
+    if (!strokes) return;
+    strokes.length = Math.min(count, strokes.length);
+    if (stroke) strokes.push(stroke);
+    if (!this.mine) sound.scratch();
   }
 
-  close() {
+  private peek() {
+    if (!this.other) return;
+    const { page, strokes, ends } = this.other;
+    this.show(page, false);
+    this.strokes = strokes;
+    this.ends = ends;
+  }
+
+  private close() {
     this.root.hidden = true;
     this.page = this.finish = this.live = null;
     this.mine = false;
     this.onTrait = () => {};
+    this.peek();
   }
 
-  /** Quitter la partie : la feuille en cours est jetée. */
+  /** Range tout : les feuilles en cours sont jetées. */
   abandon() {
+    this.other = null;
     this.close();
     this.queue = Promise.resolve();
   }

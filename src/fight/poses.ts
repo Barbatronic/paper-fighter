@@ -1,7 +1,7 @@
 import { ARENA } from '../rules';
 import type { Body } from './figure';
 import { BONE, JOINTS, Matrix, Pose, apply, blend, pose, solve } from './skeleton';
-import { Fighter, moveOf } from './world';
+import { Fighter, kicks, moveOf } from './world';
 
 /** Un dessin de feuille entière devient un personnage de cette taille dans le décor. */
 export const SIZE = 0.42;
@@ -49,7 +49,7 @@ export function poseOf(f: Fighter, body: Body, tick: number): Pose {
   if (f.act === 'hurt') return HURT;
   const base = f.guard ? GUARD : f.y < ARENA.ground ? JUMP : stand(f, tick);
   if (f.act === 'free') return base;
-  const m = moveOf(f, body, f.act), [wind, end] = BLOWS[body.weapons[f.weapon] ? 'armed' : 'bare'][f.act];
+  const m = moveOf(f, body, f.act), [wind, end] = f.armed ? BLOWS.armed[f.act] : BLOWS.bare[kicks(f) ? 'heavy' : 'quick'];
   if (f.t < m.windup) return blend(base, wind, ease(clamp(f.t / (m.windup * 0.75))));
   if (f.t < m.windup + m.active) return blend(wind, end, clamp((f.t - m.windup + 1) / (m.active - 1)));
   return blend(end, base, ease(clamp((f.t - m.windup - m.active) / m.recover - 0.15)));

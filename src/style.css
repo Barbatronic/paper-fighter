@@ -72,7 +72,7 @@ aside { width: 210px; display: grid; gap: 14px; background: var(--cut); padding:
 .bar { height: 14px; border: 2px solid var(--ink); border-radius: 8px 5px 9px 4px; position: relative; }
 #ink { display: block; height: 100%; background: repeating-linear-gradient(115deg, var(--blue) 0 4px, #7d9db6 4px 7px); }
 #weight { position: absolute; top: -7px; width: 8px; height: 24px; margin-left: -4px; background: var(--red); border-radius: 4px; transition: left 0.2s; }
-[data-kind='fighter'] .balance { display: none; }
+[data-kind='fighter'] .balance, [data-kind='stub'] .balance { display: none; }
 .edit { display: flex; gap: 6px; }
 .edit button { flex: 1; padding: 6px 4px; font-size: 16px; }
 

@@ -12,6 +12,8 @@ export interface Fighter {
   /** 1 : regarde à droite. */
   face: 1 | -1;
   hp: number;
+  /** La vie au départ : 100, plus le scotch. */
+  most: number;
   act: Act;
   /** Battements passés dans `act`. */
   t: number;
@@ -22,6 +24,10 @@ export interface Fighter {
   landed: boolean;
   /** Arme en main ; -1 pour les poings. */
   weapon: number;
+  /** Battements avant que l'arme soit de nouveau prête. */
+  load: number;
+  /** Le coup en cours est donné avec l'arme, pas avec les poings ou les pieds. */
+  armed: boolean;
   walk: number;
   keys: number;
 }
@@ -31,22 +37,29 @@ export interface World { tick: number; left: number; freeze: number; over: boole
 export type FightEvent =
   | { kind: 'hit' | 'guard'; who: number; x: number; y: number; damage: number }
   | { kind: 'swing'; who: number; weight: number }
-  | { kind: 'jump' | 'land' | 'swap' | 'ko'; who: number };
+  | { kind: 'jump' | 'land' | 'swap' | 'ready' | 'ko'; who: number };
 
-const fresh = (x: number, face: 1 | -1, weapons: number): Fighter => ({
-  x, y: ARENA.ground, vx: 0, vy: 0, face, hp: RULES.health, act: 'free', t: 0, stun: 0, guard: false, landed: false, weapon: weapons - 1, walk: 0, keys: 0,
+const fresh = (x: number, face: 1 | -1, weapons: number, hp: number): Fighter => ({
+  x, y: ARENA.ground, vx: 0, vy: 0, face, hp, most: hp, act: 'free', t: 0, stun: 0, guard: false, landed: false, weapon: weapons - 1, load: 0, armed: false, walk: 0, keys: 0,
 });
+/** Combien de manches de retard : autant de morceaux de scotch. */
+export const lateBy = (wins: readonly [number, number], who: number) => Math.max(0, wins[1 - who] - wins[who]);
 /** On commence avec la dernière arme dessinée en main. */
-export const newWorld = (bodies: [Body, Body]): World => ({
+export const newWorld = (bodies: [Body, Body], wins: readonly [number, number] = [0, 0]): World => ({
   tick: 0, left: RULES.roundSeconds * 60, freeze: 0, over: false,
-  f: [fresh(ARENA.width * 0.3, 1, bodies[0].weapons.length), fresh(ARENA.width * 0.7, -1, bodies[1].weapons.length)],
+  f: [fresh(ARENA.width * 0.3, 1, bodies[0].weapons.length, RULES.health + RULES.tape * lateBy(wins, 0)), fresh(ARENA.width * 0.7, -1, bodies[1].weapons.length, RULES.health + RULES.tape * lateBy(wins, 1))],
 });
 
-export const moveOf = (f: Fighter, body: Body, blow: Blow): Move => (body.weapons[f.weapon]?.moves ?? RULES.bare)[blow];
+export const moveOf = (f: Fighter, body: Body, blow: Blow): Move => (f.armed ? body.weapons[f.weapon].moves : RULES.bare)[blow];
+/** Une main prise par l'arme qui recharge : on tape du pied. */
+export const kicks = (f: Fighter) => f.act === 'heavy' || f.weapon >= 0;
 export const grounded = (f: Fighter) => f.y >= ARENA.ground;
 
-/** -1 : égalité. */
-export const winnerOf = ({ f: [a, b] }: World) => (a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1);
+/** Le plus en forme, à proportion de sa vie de départ. -1 : égalité. */
+export const winnerOf = ({ f: [a, b] }: World) => {
+  const gap = a.hp * b.most - b.hp * a.most;
+  return gap === 0 ? -1 : gap > 0 ? 0 : 1;
+};
 
 /** Un battement de combat. Rien d'autre ne change `world`. */
 export function step(world: World, keys: [number, number], bodies: [Body, Body]): FightEvent[] {
@@ -59,7 +72,8 @@ export function step(world: World, keys: [number, number], bodies: [Body, Body])
   }
   world.f.forEach((f, i) => move(f, world.f[1 - i], i, world.over ? 0 : keys[i], bodies[i], events));
   part(world.f);
-  world.f.forEach((f, i) => strike(world, i, bodies, f, events));
+  // Deux coups au même instant : chacun son tour d'avoir la priorité, sinon l'hôte serait avantagé.
+  for (const i of world.tick % 2 ? [0, 1] : [1, 0]) strike(world, i, bodies, world.f[i], events);
   if (!world.over) {
     if (world.left > 0) world.left--;
     // À égalité au bout du temps, le prochain coup décide.
@@ -72,12 +86,13 @@ function move(f: Fighter, other: Fighter, who: number, keys: number, body: Body,
   const pressed = keys & ~f.keys, onGround = grounded(f);
   f.keys = keys;
   f.t++;
+  if (f.load > 0 && --f.load === 0) events.push({ kind: 'ready', who });
   if (f.act === 'quick' || f.act === 'heavy') {
     const m = moveOf(f, body, f.act);
     // Le coup lourd emporte vers l'avant.
     if (f.t === m.windup) {
       if (onGround) f.vx = f.face * (f.act === 'heavy' ? 9 : 4);
-      events.push({ kind: 'swing', who, weight: body.weapons[f.weapon]?.weight ?? 0 });
+      events.push({ kind: 'swing', who, weight: f.armed ? body.weapons[f.weapon].weight : 0 });
     }
     if (f.t >= m.windup + m.active + m.recover) rest(f);
   } else if (f.act === 'hurt' && f.t >= f.stun) rest(f);
@@ -102,6 +117,12 @@ function move(f: Fighter, other: Fighter, who: number, keys: number, body: Body,
       f.act = blow;
       f.t = 0;
       f.landed = f.guard = false;
+      const weapon = body.weapons[f.weapon];
+      f.armed = !!weapon && f.load === 0;
+      if (f.armed) {
+        const m = moveOf(f, body, blow);
+        f.load = m.windup + m.active + m.recover + weapon.reload;
+      }
     }
   } else if (onGround) f.vx *= f.act === 'ko' ? 0.9 : 0.86;
 
@@ -147,12 +168,12 @@ function strike(world: World, who: number, bodies: [Body, Body], f: Fighter, eve
 
 /** Là où le crayon de l'un touche le crayon de l'autre, ou son cœur. */
 function touch(f: Fighter, mine: Body, theirs: Body, bones: ReturnType<typeof placeOf>['bones'], tick: number): [number, number] | null {
-  const place = placeOf(f, mine, tick), weapon = mine.weapons[f.weapon];
+  const place = placeOf(f, mine, tick), weapon = f.armed ? mine.weapons[f.weapon] : null;
   const tips: number[] = [];
   if (weapon) {
     weapon.hold(place.hand, place.blade, place.size, f.face);
     for (const line of weapon.lines) for (let i = 0; i < line.points.length; i += 4) tips.push(line.points[i], line.points[i + 1]);
-  } else tips.push(...(f.act === 'heavy' ? place.foot : place.hand));
+  } else tips.push(...(kicks(f) ? place.foot : place.hand));
   const reach = weapon ? 13 : RULES.fist;
   // Le cœur : même un tout petit dessin peut être touché.
   const hearts = [BONE.torso, BONE.head].flatMap((b) => [0.15, 0.5, 0.85].map((k) => {

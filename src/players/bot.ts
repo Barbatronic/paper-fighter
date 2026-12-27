@@ -1,5 +1,5 @@
 import { wait } from '../clock';
-import { anyFighter, anyWeapon } from '../drawing/doodles';
+import { anyFighter, anyStub, anyWeapon } from '../drawing/doodles';
 import type { OnTrait } from '../drawing/desk';
 import type { SheetKind } from '../drawing/ink';
 import type { Body } from '../fight/figure';
@@ -15,7 +15,7 @@ export class Bot implements Player {
 
   async draw(kind: SheetKind, _seconds: number, onTrait: OnTrait) {
     if (kind === 'fighter') return anyFighter();
-    const weapon = anyWeapon();
+    const weapon = kind === 'weapon' ? anyWeapon() : anyStub();
     for (const [i, stroke] of weapon.entries()) {
       await wait(0.5);
       onTrait(i, stroke);
@@ -28,7 +28,7 @@ export class Bot implements Player {
     const f = world.f[me], other = world.f[1 - me], gap = Math.abs(other.x - f.x), chance = Math.random();
     if (world.tick < this.until) return this.plan;
     const toward = other.x > f.x ? KEY.right : KEY.left, away = toward === KEY.left ? KEY.right : KEY.left;
-    const reach = bodies[me].weapons[f.weapon] ? 215 : 125;
+    const reach = bodies[me].weapons[f.weapon] && f.load === 0 ? 215 : 125;
     const threat = (other.act === 'quick' || other.act === 'heavy') && other.t < moveOf(other, bodies[1 - me], other.act).windup && gap < 290;
     const choose = (plan: number, beats: number) => {
       this.plan = plan;

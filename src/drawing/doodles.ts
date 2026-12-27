@@ -60,6 +60,10 @@ const flower = (): Drawing => [
   line(GREEN, 14, 300, 605, 306, 420, 300, 250), oval(VIOLET, 6, 300, 130, 40), oval(VIOLET, 6, 240, 190, 38), oval(VIOLET, 6, 360, 190, 38), oval(VIOLET, 6, 300, 245, 36), oval(OCHRE, 14, 300, 188, 22),
 ];
 
+const twig = (): Drawing => [line(GREY, 6, 300, 600, 304, 420, 298, 240)];
+const spoon = (): Drawing => [line(GREY, 6, 300, 600, 300, 400), oval(GREY, 6, 300, 375, 22, 26)];
+
 const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 export const anyFighter = () => pick([ghost, king, cat])();
 export const anyWeapon = () => pick([sword, fish, brush, bread, flower])();
+export const anyStub = () => pick([twig, spoon])();

@@ -1,10 +1,12 @@
 # Paper Fighter
 
-On dessine un combattant sur une feuille de cahier, puis il se bat. Chaque manche gagnée donne le droit de dessiner une arme de plus. Premier à trois manches.
+On dessine un combattant sur une feuille de cahier, puis il se bat. Chaque manche gagnée donne le droit de dessiner une arme de plus. Premier à trois manches. Le perdant repart recollé au scotch (un peu plus de vie) avec une petite arme bricolée. Après chaque coup, l'arme se redessine ; en attendant, on ne donne que des coups de pied.
 
 **[Jouer dans le navigateur](https://barbatronic.github.io/paper-fighter/)** : à deux en ligne avec un code, à deux sur le même clavier, ou contre un robot. Rien à installer.
 
 > **Prototype.** Il sert à essayer le combat. Tout peut encore changer.
+
+En ligne ou seul : Q et D pour bouger, espace pour sauter, clic gauche pour taper, clic droit pour se protéger, E pour le coup lourd, molette ou A pour changer d'arme.
 
 ## Lancer le projet
 

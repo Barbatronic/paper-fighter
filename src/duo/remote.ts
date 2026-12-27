@@ -50,7 +50,9 @@ export class Remote implements Player, Audience {
   drawing(who: number, sheet: SheetKind, seconds: number) {
     if (who === 0) this.send({ kind: 'regarde', sheet, seconds });
   }
-  trait = (count: number, stroke: Stroke | null) => this.send({ kind: 'trait', count, stroke });
+  trait(who: number, count: number, stroke: Stroke | null) {
+    if (who === 0) this.send({ kind: 'trait', count, stroke });
+  }
   round(round: Round) {
     this.waiting = [];
     this.events = [];

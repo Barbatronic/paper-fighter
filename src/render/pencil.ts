@@ -43,6 +43,19 @@ export function drawInk(c: Ctx, strokes: readonly Inked[], { size = 1, frame = 0
   c.globalAlpha = 1;
 }
 
+/** Le début d'un dessin, dans l'ordre où il a été tracé. */
+export function partOf(strokes: readonly Inked[], share: number): Inked[] {
+  let left = strokes.reduce((sum, s) => sum + s.points.length / 2, 0) * share;
+  const out: Inked[] = [];
+  for (const s of strokes) {
+    const n = Math.min(s.points.length / 2, Math.ceil(left));
+    if (n < 1) break;
+    out.push({ ...s, points: Array.from({ length: n * 2 }, (_, i) => s.points[i]) });
+    left -= n;
+  }
+  return out;
+}
+
 /** Un dessin découpé aux ciseaux : son ombre, son bord de papier, puis les traits. */
 export function drawCutout(c: Ctx, strokes: readonly Inked[], look: Look & { shadow?: number } = {}) {
   const { size = 1, frame = 0, shake = 0, shadow = 5 } = look;

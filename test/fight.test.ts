@@ -78,6 +78,19 @@ describe('les armes', () => {
     expect(weightOf(heavyClub())).toBeLessThanOrEqual(1);
   });
 
+  it('une arme se recharge : en attendant, on donne des coups de pied', () => {
+    const both = bodies([heavyClub()]), world = facing(both, 600), weapon = both[0].weapons[0];
+    play(world, both, 1, KEY.quick);
+    expect(world.f[0].armed).toBe(true);
+    const { windup, active, recover } = weapon.moves.quick;
+    play(world, both, windup + active + recover + 1);
+    play(world, both, 1, KEY.quick);
+    expect(world.f[0]).toMatchObject({ act: 'quick', armed: false });
+    expect(play(world, both, weapon.reload).some((e) => e.kind === 'ready')).toBe(true);
+    play(world, both, 1, KEY.quick);
+    expect(world.f[0].armed).toBe(true);
+  });
+
   it('on change d’arme, jusqu’aux poings', () => {
     const both = bodies([stick(200), stick(100)]), world = newWorld(both);
     expect(world.f[0].weapon).toBe(1);
@@ -104,6 +117,14 @@ describe('la manche', () => {
     play(world, both, 1);
     expect(world.over).toBe(true);
     expect(winnerOf(world)).toBe(1);
+  });
+
+  it('le perdant repart recollé, et le temps compte à proportion', () => {
+    const both = bodies(), world = newWorld(both, [2, 0]);
+    expect(world.f.map((f) => f.hp)).toEqual([RULES.health, RULES.health + 2 * RULES.tape]);
+    expect(winnerOf(world)).toBe(-1);
+    world.f[1].hp -= 10;
+    expect(winnerOf(world)).toBe(0);
   });
 
   it('se rejoue à l’identique : la prédiction de l’invité en dépend', () => {

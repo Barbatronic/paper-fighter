@@ -5,7 +5,7 @@ import type { FightEvent, World } from '../fight/world';
 import type { Banner, Round } from '../match';
 
 /** À augmenter dès qu'un message change de forme : deux versions différentes ne se comprennent pas. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 export type FromHost =
   | { kind: 'accueil'; protocol: number }

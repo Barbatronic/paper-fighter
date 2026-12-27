@@ -32,8 +32,8 @@ export class Bot implements Player {
       return plan;
     };
     // Un sort arrive : sauter, se protéger, ou le renvoyer.
-    if (shot && chance < this.wit) return choose(shot.heavy ? toward : chance < this.wit * 0.4 ? KEY.jump : chance < this.wit * 0.75 ? KEY.guard | (shot.low ? KEY.down : 0) : KEY.quick, 14);
-    if (threat && chance < this.wit) return choose(other.act === 'heavy' ? away : KEY.guard | (other.low === Math.random() < 0.8 ? KEY.down : 0), 16);
+    if (shot && chance < this.wit) return choose(chance < this.wit * 0.5 ? (shot.low ? KEY.jump : KEY.down) : chance < this.wit * 0.75 ? KEY.guard | (shot.low ? KEY.down : 0) : KEY.quick, 14);
+    if (threat && chance < this.wit) return choose(other.act === 'heavy' ? (other.low ? away : KEY.down) : KEY.guard | (other.low === Math.random() < 0.8 ? KEY.down : 0), 16);
     if (gap > reach) return choose(chance < 0.05 ? toward | KEY.jump : chance < 0.2 ? 0 : toward, 9);
     if (chance < 0.2 + this.wit * 0.4) return choose((other.guard || chance < 0.1 ? KEY.heavy : KEY.quick) | (Math.random() < 0.3 ? KEY.down : 0), 3);
     if (chance < 0.6) return choose(0, 8);

@@ -79,10 +79,30 @@ describe('les coups', () => {
     expect(hurt(high, 0)).toBeLessThan(full);
   });
 
-  it('se baisser évite un sort lancé debout', () => {
-    const both = mages(), world = facing(both, 450);
-    play(world, both, 130, KEY.quick, KEY.down);
-    expect(lost(world, 1)).toBe(0);
+  it('se baisser évite tout ce qui est haut, pas ce qui est bas', () => {
+    for (const blow of [KEY.quick, KEY.heavy]) for (const [both, gap] of [[bodies(), 95], [bodies(stick(100)), 150], [mages(), 450]] as const) {
+      const high = facing(both, gap), low = facing(both, gap);
+      play(high, both, 130, blow, KEY.down);
+      expect(lost(high, 1)).toBe(0);
+      play(low, both, 130, blow | KEY.down, KEY.down);
+      expect(lost(low, 1)).toBeGreaterThan(0);
+    }
+  });
+
+  it('un sort bas s’évite en sautant, un sort haut touche quelqu’un debout', () => {
+    for (const heavy of [false, true]) {
+      const both = mages(), shoot = (y: number, low: boolean, late = 99) => {
+        const world = facing(both, 200);
+        world.shots.push({ who: 0, from: 0, x: 500, y: ARENA.ground - y, vx: 9, vy: 0, heavy, low, age: 0 });
+        play(world, both, late);
+        play(world, both, 60, 0, KEY.jump);
+        return lost(world, 1);
+      };
+      // Bien synchronisé, le saut suffit.
+      expect(Math.min(...[6, 10, 14, 18].map((late) => shoot(RULES.spell.low, true, late)))).toBe(0);
+      expect(shoot(RULES.spell.low, true)).toBeGreaterThan(0);
+      expect(shoot(RULES.spell.high, false)).toBeGreaterThan(0);
+    }
   });
 
   it('marche aussi vers la gauche', () => {
@@ -134,7 +154,7 @@ describe('les sorts', () => {
   it('un coup bien placé renvoie le sort', () => {
     const both = bodies(stick(150)), world = facing(both, 420);
     both[1] = body(ball(), 'spell');
-    world.shots.push({ who: 1, from: 1, x: 800, y: 470, vx: -9, vy: 0, heavy: false, low: false, age: 0 });
+    world.shots.push({ who: 1, from: 1, x: 800, y: ARENA.ground - RULES.spell.high, vx: -9, vy: 0, heavy: false, low: false, age: 0 });
     const events = play(world, both, 80, KEY.quick);
     expect(events.some((e) => e.kind === 'return')).toBe(true);
     expect(lost(world, 0)).toBe(0);

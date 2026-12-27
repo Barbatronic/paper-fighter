@@ -1,16 +1,16 @@
-import { ARENA } from '../rules';
+import { ARENA, RULES } from '../rules';
 import { BONE, JOINTS, Matrix, Pose, apply, blend, pose, solve } from './skeleton';
 import type { Body } from './tools';
-import { Fighter, kicks, moveOf } from './world';
+import { Fighter, Shot, kicks, moveOf } from './world';
 
 /** Un dessin de feuille entière devient un personnage de cette taille dans le décor. */
 export const SIZE = 0.42;
 /** Une arme est un peu réduite par rapport à celui qui la tient. */
 const WEAPON_SIZE = SIZE * 0.85;
 
-/** Un sort en vol, et le même en attente au-dessus de la main. */
-export const SHOT_SIZE = 0.24;
+/** Un sort en attente au-dessus de la main, et le même en vol. */
 export const HELD_SIZE = 0.15;
+export const sizeOf = (shot: Shot) => 0.24 * (shot.heavy ? RULES.spell.big.size : 1);
 
 const GUARD = pose({ torso: 0.08, armF: -1.0, foreF: -1.3, armB: -1.7, foreB: -1.2, thighB: 0.25, shinB: 0.1, thighF: -0.3, shinF: 0.35, squash: 0.93, blade: 0.15 });
 const JUMP = pose({ armF: -0.7, armB: 0.7, thighB: 0.5, shinB: 0.6, thighF: -0.7, shinF: 0.9, squash: 1.06, blade: 0.2 });
@@ -20,12 +20,12 @@ const FLAT = pose({ lean: -1.5, torso: 0.05, head: 0.1, armF: -1.1, armB: 0.5, t
 /** Pour chaque coup : l'élan, puis la fin du geste. */
 const BLOWS = {
   armed: {
-    quick: [pose({ lean: -0.12, torso: -0.12, head: 0.1, armF: -2.3, foreF: -0.5, armB: 0.3, thighB: 0.2, thighF: -0.1, blade: -1.1 }), pose({ lean: 0.16, torso: 0.18, head: -0.1, armF: 0.1, foreF: 0, armB: 0.7, thighB: 0.35, thighF: -0.4, shinF: 0.3, blade: 2.2 })],
-    heavy: [pose({ lean: -0.14, torso: -0.2, head: 0.15, armF: 1.3, foreF: -1.5, armB: -0.6, thighB: -0.1, shinB: 0.3, blade: 1.35, squash: 0.94 }), pose({ lean: 0.24, torso: 0.2, head: -0.2, armF: -1.15, foreF: -0.1, armB: 0.9, thighB: 0.5, thighF: -0.65, shinF: 0.5, blade: 1.6 })],
+    quick: [pose({ lean: -0.12, torso: -0.12, head: 0.1, armF: -2.3, foreF: -0.5, armB: 0.3, thighB: 0.2, thighF: -0.1, blade: -1.1 }), pose({ lean: 0.16, torso: 0.18, head: -0.1, armF: -0.95, foreF: -0.1, armB: 0.7, thighB: 0.35, thighF: -0.4, shinF: 0.3, blade: 1.5 })],
+    heavy: [pose({ lean: -0.14, torso: -0.2, head: 0.15, armF: 1.3, foreF: -1.5, armB: -0.6, thighB: -0.1, shinB: 0.3, blade: 1.35, squash: 0.94 }), pose({ lean: 0.24, torso: 0.2, head: -0.2, armF: -1.3, foreF: -0.1, armB: 0.9, thighB: 0.5, thighF: -0.65, shinF: 0.5, blade: 1.25 })],
   },
   bare: {
     quick: [pose({ torso: -0.12, armF: 0.9, foreF: -2.1, armB: -0.6, foreB: -1, blade: 0.4 }), pose({ lean: 0.12, torso: 0.15, armF: -0.95, foreF: -0.12, armB: 0.4, foreB: -0.6, thighB: 0.35, thighF: -0.35, shinF: 0.3 })],
-    heavy: [pose({ lean: -0.05, torso: 0.1, armF: 0.4, foreF: -0.8, thighF: -1, shinF: 1.7, squash: 0.95 }), pose({ lean: -0.22, torso: -0.1, armF: -0.4, armB: 0.6, thighF: -1.5, shinF: 0.05, thighB: 0.15, squash: 1.03 })],
+    heavy: [pose({ lean: -0.05, torso: 0.1, armF: 0.4, foreF: -0.8, thighF: -1, shinF: 1.7, squash: 0.95 }), pose({ lean: -0.3, torso: -0.1, armF: -0.4, armB: 0.6, thighF: -1.75, shinF: 0.05, thighB: 0.15, squash: 1.03 })],
   },
 } as const;
 
@@ -34,7 +34,7 @@ function crouch(p: Pose): Pose {
   const bones = [...p.bones];
   [bones[6], bones[7], bones[8], bones[9]] = [0.75, 0.5, -0.95, 1.25];
   bones[0] += 0.12;
-  return { ...p, bones, drop: 50, squash: p.squash * 0.7, lean: p.lean * 0.6 };
+  return { ...p, bones, drop: 50, squash: p.squash * 0.6, lean: p.lean * 0.6 };
 }
 
 const ease = (k: number) => k * k * (3 - 2 * k);

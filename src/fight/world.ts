@@ -1,5 +1,5 @@
 import { ARENA, RULES } from '../rules';
-import { SHOT_SIZE, placeOf } from './poses';
+import { placeOf, sizeOf } from './poses';
 import { BONE, BONES, apply } from './skeleton';
 import type { Blow, Body, Move, Tool } from './tools';
 
@@ -156,21 +156,20 @@ function part([a, b]: [Fighter, Fighter]) {
 
 /** Le sort quitte la main. Lancé debout, il passe au-dessus de quelqu'un d'accroupi. */
 function cast(world: World, who: number, f: Fighter, body: Body, tool: Tool) {
-  const [x] = placeOf(f, body, world.tick).hand, heavy = f.act === 'heavy', { lob } = RULES.spell;
-  world.shots.push({ who, from: who, x: x + f.face * 20, y: f.y - (f.low ? 70 : 195), vx: f.face * tool.speed * (heavy ? lob.speed : 1), vy: heavy ? -lob.up : 0, heavy, low: f.low, age: 0 });
+  const [x] = placeOf(f, body, world.tick).hand, heavy = f.act === 'heavy', { big, high, low } = RULES.spell;
+  world.shots.push({ who, from: who, x: x + f.face * 20, y: f.y - (f.low ? low : high), vx: f.face * tool.speed * (heavy ? big.speed : 1), vy: 0, heavy, low: f.low, age: 0 });
 }
 
 function fly(world: World, bodies: [Body, Body], events: FightEvent[]) {
   world.shots = world.shots.filter((s) => {
     const tool = bodies[s.from].tool, other = world.f[1 - s.who];
     s.age++;
-    if (s.heavy) s.vy += RULES.spell.lob.gravity;
     s.x += s.vx;
     s.y += s.vy;
-    if (!tool || s.x < -120 || s.x > ARENA.width + 120 || s.y > ARENA.ground - 10) return false;
+    if (!tool || s.x < -120 || s.x > ARENA.width + 120) return false;
     // Loin de l'autre, inutile de regarder de près. Après un K.-O., plus rien ne touche.
-    if (Math.abs(s.x - other.x) > 260 || world.f.some((f) => f.hp <= 0)) return true;
-    tool.place([s.x, s.y], turnOf(s), SHOT_SIZE, Math.sign(s.vx));
+    if (Math.abs(s.x - other.x) > 260 || world.f.some((f) => f.hp <= 0) || (other.low && !s.low)) return true;
+    tool.place([s.x, s.y], turnOf(s), sizeOf(s), Math.sign(s.vx));
     const at = touch(tool.tips(), 9, other, bodies[1 - s.who], world.tick);
     if (!at) return true;
     land(world, s.who, tool.moves[s.heavy ? 'heavy' : 'quick'].damage, at, s, s.vx > 0 ? 1 : -1, events);
@@ -193,10 +192,11 @@ function strike(world: World, who: number, bodies: [Body, Body], f: Fighter, eve
     for (const s of world.shots) if (s.who !== who && near(tips, s.x, s.y, weapon ? 42 : 52)) {
       s.who = who;
       s.vx *= -1.15;
-      s.vy = s.heavy ? -RULES.spell.lob.up : 0;
       events.push({ kind: 'return', who });
     }
-    const at = other.act === 'ko' ? null : touch(tips, weapon ? 13 : RULES.fist, other, bodies[1 - who], world.tick);
+    // Tout ce qui est haut passe au-dessus de quelqu'un d'accroupi, sauf un coup donné en sautant.
+    const over = other.low && !f.low && grounded(f);
+    const at = over || other.act === 'ko' ? null : touch(tips, weapon ? 13 : RULES.fist, other, bodies[1 - who], world.tick);
     if (!at) continue;
     f.landed = true;
     return land(world, who, m.damage, at, { heavy: f.act === 'heavy', low: f.low }, f.face, events);

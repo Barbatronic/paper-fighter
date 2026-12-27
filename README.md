@@ -21,7 +21,7 @@ Le premier à trois manches gagne. Plus un dessin use de crayon, plus il tape fo
 
 En ligne ou seul : Q et D pour bouger, espace pour sauter, S pour se baisser, Maj pour se protéger, clic gauche pour l'attaque rapide, clic droit pour l'attaque lourde.
 
-Accroupi, on frappe en bas et on se protège en bas : une garde haute n'arrête pas un coup bas. L'attaque lourde perce toutes les gardes. Un coup bien placé renvoie un sort.
+Tout ce qui est haut, coup ou sort, passe au-dessus de quelqu'un d'accroupi ; un sort bas s'évite en sautant. Accroupi, on frappe en bas et on se protège en bas : une garde haute n'arrête pas un coup bas. Un coup donné en sautant touche même quelqu'un d'accroupi. L'attaque lourde perce toutes les gardes. Un coup bien placé renvoie un sort.
 
 ## Lancer le projet
 

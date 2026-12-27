@@ -1,5 +1,5 @@
 import type { Body } from '../fight/tools';
-import { HELD_SIZE, SHOT_SIZE, placeOf, poseOf } from '../fight/poses';
+import { HELD_SIZE, placeOf, poseOf, sizeOf } from '../fight/poses';
 import { Pose, blend } from '../fight/skeleton';
 import { FightEvent, World, turnOf } from '../fight/world';
 import { ARENA, RULES } from '../rules';
@@ -108,8 +108,8 @@ export class FightView {
         const x = s.x - s.vx * (k * 3 + 4), y = s.y - s.vy * (k * 3 + 4) + Math.sin(s.age * 0.5 + k) * 9;
         sketchLine(c, ring(x, y, 13 - k * 2), { color: '#d59a3a', alpha: 0.6 - k * 0.1, passes: 1 });
       }
-      tool.place([s.x, s.y], turnOf(s), SHOT_SIZE, Math.sign(s.vx));
-      drawCutout(c, tool.lines, { size: SHOT_SIZE, frame, shake: 1.2 });
+      tool.place([s.x, s.y], turnOf(s), sizeOf(s), Math.sign(s.vx));
+      drawCutout(c, tool.lines, { size: sizeOf(s), frame, shake: 1.2 });
     }
   }
 

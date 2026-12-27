@@ -7,7 +7,7 @@ export const COLORS: readonly [string, string][] = [
   ['#3b3631', 'Crayon gris'], ['#b8503f', 'Rouge brique'], ['#d59a3a', 'Ocre'], ['#6d8a55', 'Vert'],
   ['#4f7696', 'Bleu'], ['#80638f', 'Violet'], ['#d98f94', 'Rose'], ['#fffaf0', 'Blanc'],
 ];
-export const WIDTHS: readonly [number, string][] = [[6, 'Fin'], [14, 'Feutre'], [34, 'Gros pastel']];
+export const WIDTHS: readonly [number, string][] = [[6, 'Crayon'], [14, 'Feutre'], [34, 'Pastel']];
 
 export const SHEETS = {
   fighter: { width: 600, height: 700 },
@@ -23,8 +23,9 @@ export const lengthOf = ({ points: p }: Stroke) => {
   for (let i = 2; i < p.length; i += 2) sum += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
   return sum;
 };
-/** Le crayon usé. Un gros pastel use plus. Un simple point compte un peu. */
-export const inkOf = (drawing: Drawing) => drawing.reduce((sum, s) => sum + 10 + lengthOf(s) * (0.7 + s.width / 20), 0);
+export const inkPerPixel = (width: number) => 0.35 + width / 13;
+/** La matière posée sur la feuille : un trait de pastel pèse presque quatre traits de crayon. */
+export const inkOf = (drawing: Drawing) => drawing.reduce((sum, s) => sum + 10 + lengthOf(s) * inkPerPixel(s.width), 0);
 
 /** Un contour qui revient près de son départ : on y verra du papier, pas le décor. */
 export function isClosed(stroke: Stroke) {

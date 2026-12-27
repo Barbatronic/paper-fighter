@@ -1,7 +1,7 @@
 import { drawInk } from '../render/pencil';
 import { ruled } from '../render/page';
 import { RULES } from '../rules';
-import type { ToolKind } from '../fight/tools';
+import { ToolKind, verdict, weightOf } from '../fight/tools';
 import type { Drawing } from './ink';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -24,6 +24,7 @@ export class Chooser {
         c.setTransform(0.5, 0, 0, 0.5, 0, 0);
         ruled(c, 600, 700, 60);
         drawInk(c, tools[kind]);
+        button.querySelector('small')!.textContent = verdict(kind, weightOf(tools[kind])).replace(/^\S+ /, '');
         button.onclick = () => pick(kind);
       }
       $('chooser-title').textContent = title;

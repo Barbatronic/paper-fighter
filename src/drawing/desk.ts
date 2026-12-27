@@ -1,10 +1,10 @@
 import { sound } from '../audio';
 import { JOINTS } from '../fight/skeleton';
-import { weightOf } from '../fight/tools';
+import { verdict, weightOf } from '../fight/tools';
 import { boilFrame, drawInk, ring, sketchLine } from '../render/pencil';
 import { ruled } from '../render/page';
 import { RULES } from '../rules';
-import { COLORS, Drawing, GRIP, SHEETS, SheetKind, Stroke, WIDTHS, inkOf } from './ink';
+import { COLORS, Drawing, GRIP, SHEETS, SheetKind, Stroke, WIDTHS, inkOf, inkPerPixel } from './ink';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export interface Page { kind: SheetKind; title: string; seconds: number }
@@ -28,7 +28,7 @@ export class Desk {
 
   constructor() {
     COLORS.forEach(([hex, name], i) => this.tool('colors', name, () => (this.color = i)).style.setProperty('--tint', hex));
-    WIDTHS.forEach(([w, name]) => this.tool('widths', name, () => (this.width = w)).style.setProperty('--thick', `${4 + w * 0.6}px`));
+    WIDTHS.forEach(([w, name]) => this.sample(this.tool('widths', name, () => (this.width = w)), w, name));
     for (const id of ['colors', 'widths']) ($(id).firstElementChild as HTMLElement).click();
     $('undo').onclick = () => this.strokes.pop();
     $('wipe').onclick = () => void (this.strokes = []);
@@ -57,7 +57,7 @@ export class Desk {
         // Un geste très rapide ne donne pas plus de crayon : le bout qui dépasse est coupé.
         if (this.left < 0) {
           const n = points.length, long = Math.hypot(x - points[n - 4], y - points[n - 3]);
-          const keep = Math.max(0, 1 + this.left / (0.7 + this.live.width / 20) / long);
+          const keep = Math.max(0, 1 + this.left / inkPerPixel(this.live.width) / long);
           points.splice(n - 2, 2, points[n - 4] + (x - points[n - 4]) * keep, points[n - 3] + (y - points[n - 3]) * keep);
           return this.lift();
         }
@@ -104,7 +104,11 @@ export class Desk {
     this.lastTick = left;
     const all = this.live ? [...this.strokes, this.live] : this.strokes, most = RULES.ink[page.kind];
     $('ink').style.width = `${100 * Math.max(0, 1 - inkOf(all) / most)}%`;
-    $('weight').style.left = `${weightOf(all) * 100}%`;
+    if (page.kind !== 'fighter') {
+      const weight = weightOf(all);
+      $('weight').style.left = `${weight * 100}%`;
+      $('verdict').textContent = all.length ? verdict(page.kind, weight) : 'Dessine, tu verras';
+    }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(this.under, 0, 0);
     const k = canvas.width / SHEETS[page.kind].width;
@@ -125,6 +129,7 @@ export class Desk {
     this.root.hidden = false;
     this.root.dataset.kind = page.kind;
     $('desk-title').textContent = page.title;
+    $('strong').textContent = page.kind === 'weapon' ? 'Forte\nmais lente' : 'Fort\nmais lent';
     this.model(page.kind);
   }
 
@@ -152,6 +157,16 @@ export class Desk {
     };
     $(group).append(button);
     return button;
+  }
+
+  /** Chaque outil montre son propre trait. */
+  private sample(button: HTMLElement, width: number, name: string) {
+    const canvas = document.createElement('canvas'), label = document.createElement('span');
+    canvas.width = 120;
+    canvas.height = 76;
+    drawInk(canvas.getContext('2d')!, [{ color: 0, width: width * 1.3, points: [26, 50, 44, 28, 62, 48, 80, 26, 96, 44] }]);
+    label.textContent = name;
+    button.append(canvas, label);
   }
 
   /** Le modèle en pointillé, à suivre ou pas. */

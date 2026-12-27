@@ -7,8 +7,18 @@ export interface Move { windup: number; active: number; recover: number; damage:
 export type Blow = 'quick' | 'heavy';
 export type ToolKind = 'weapon' | 'spell';
 
-/** 0 pour une plume, 1 pour une enclume. */
+/** 0 pour le plus léger, 1 pour le plus lourd. */
 export const weightOf = (drawing: Drawing) => Math.min(1, inkOf(drawing) / RULES.massiveInk);
+
+/** Le même poids, dit avec des mots. */
+export function verdict(kind: ToolKind, weight: number) {
+  const [what, strong, slow, even] = kind === 'weapon' ? ['Arme', 'forte', 'lente', 'équilibrée'] : ['Sort', 'fort', 'lent', 'équilibré'];
+  if (weight < 0.2) return `${what} rapide mais faible`;
+  if (weight < 0.4) return `${what} plutôt rapide`;
+  if (weight < 0.6) return `${what} ${even}`;
+  if (weight < 0.8) return `${what} plutôt ${strong}`;
+  return `${what} ${strong} mais ${slow}`;
+}
 
 const mix = ({ light, massive }: { light: number; massive: number }, k: number) => light + (massive - light) * k;
 const moveAt = ({ light, massive }: { light: Move; massive: Move }, k: number): Move => {

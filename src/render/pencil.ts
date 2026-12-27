@@ -20,22 +20,43 @@ function path(c: Ctx, points: ArrayLike<number>, frame: number, shake: number, s
   c.lineTo(x(n - 2), y(n - 2));
 }
 
+/** Crayon, feutre, pastel : le feutre est plein, les deux autres laissent voir le grain du papier. */
+const chalks = new Map<string, CanvasPattern>();
+function chalk(c: Ctx, color: string, rough: boolean) {
+  const key = color + rough, known = chalks.get(key);
+  if (known) return known;
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 128;
+  const t = tile.getContext('2d')!, image = t.createImageData(128, 128), [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  for (let k = 0; k < image.data.length; k += 4) {
+    const x = (k / 4) % 128, y = Math.floor(k / 512);
+    // Le pastel accroche par plaques et en biais, le crayon par petits points.
+    const depth = rough ? noise(x * 0.28 + y * 0.2, y * 0.42) * 0.65 + Math.random() * 0.35 : Math.random();
+    image.data.set([r, g, b, rough ? Math.max(0, Math.min(1, (depth - 0.3) * 4)) * 225 : 255 * (depth < 0.3 ? 0.35 : 0.95)], k);
+  }
+  t.putImageData(image, 0, 0);
+  const pattern = c.createPattern(tile, 'repeat')!;
+  chalks.set(key, pattern);
+  return pattern;
+}
+
 export interface Inked { color: number; width: number; points: ArrayLike<number>; closed?: boolean }
 interface Look { size?: number; frame?: number; shake?: number; fade?: number }
 
-/** Les traits seuls : un passage franc, un passage léger à côté. Le gros pastel laisse voir le papier. */
+/** Les traits seuls. Le crayon est repassé une fois, le feutre déborde un peu, le pastel est posé d'un coup. */
 export function drawInk(c: Ctx, strokes: readonly Inked[], { size = 1, frame = 0, shake = 0, fade = 1 }: Look = {}) {
   c.lineCap = c.lineJoin = 'round';
   strokes.forEach((s, i) => {
-    c.strokeStyle = COLORS[s.color][0];
+    const color = COLORS[s.color][0], pencil = s.width < 10, pastel = s.width > 20;
+    c.strokeStyle = pencil || pastel ? chalk(c, color, pastel) : color;
     c.lineWidth = Math.max(1.2, s.width * size);
-    c.globalAlpha = (s.width > 20 ? 0.72 : 0.92) * fade;
+    c.globalAlpha = (pastel ? 0.95 : 0.92) * fade;
     c.beginPath();
     path(c, s.points, frame, shake, i);
     c.stroke();
-    if (s.width > 20) return;
-    c.globalAlpha = 0.35 * fade;
-    c.lineWidth *= 0.6;
+    if (pastel) return;
+    c.globalAlpha = (pencil ? 0.45 : 0.25) * fade;
+    c.lineWidth *= pencil ? 0.6 : 1.25;
     c.beginPath();
     path(c, s.points, (frame + 1) % FRAMES, shake + 1.6 * size, i + 7);
     c.stroke();

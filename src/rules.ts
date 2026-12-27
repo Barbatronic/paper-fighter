@@ -22,20 +22,20 @@ export const RULES = {
 
   /** Mains nues : le coup rapide, puis le coup lourd (un coup de pied) qui perce la garde. */
   bare: { quick: { windup: 5, active: 5, recover: 10, damage: 6 }, heavy: { windup: 14, active: 5, recover: 18, damage: 10 } },
-  /** Une arme ou un sort va de « plume » (peu de crayon) à « enclume » (beaucoup de crayon). */
+  /** Une arme ou un sort va de rapide mais faible (`light`) à forte mais lente (`massive`). */
   weapon: {
-    quick: { light: { windup: 9, active: 6, recover: 14, damage: 8 }, massive: { windup: 21, active: 8, recover: 28, damage: 21 } },
-    heavy: { light: { windup: 17, active: 6, recover: 20, damage: 12 }, massive: { windup: 30, active: 7, recover: 32, damage: 27 } },
+    quick: { light: { windup: 9, active: 6, recover: 14, damage: 9 }, massive: { windup: 21, active: 8, recover: 28, damage: 18 } },
+    heavy: { light: { windup: 17, active: 6, recover: 20, damage: 12 }, massive: { windup: 30, active: 7, recover: 32, damage: 23 } },
     /** Après un coup, l'arme se redessine : tant qu'elle n'est pas finie, on ne donne que des coups de pied. */
-    reload: { light: 34, massive: 95 },
-    /** Part de vitesse perdue avec une enclume en main. */
+    reload: { light: 28, massive: 100 },
+    /** Part de vitesse perdue avec l'arme la plus lourde. */
     drag: 0.25,
   },
 
   /** Un sort : le dessin s'envole. Le lourd est plus gros, plus lent, et perce la garde. */
   spell: {
-    quick: { light: { windup: 11, active: 4, recover: 16, damage: 7 }, massive: { windup: 22, active: 4, recover: 28, damage: 15 } },
-    heavy: { light: { windup: 22, active: 4, recover: 22, damage: 10 }, massive: { windup: 36, active: 4, recover: 34, damage: 21 } },
+    quick: { light: { windup: 11, active: 4, recover: 16, damage: 7 }, massive: { windup: 22, active: 4, recover: 28, damage: 13 } },
+    heavy: { light: { windup: 22, active: 4, recover: 22, damage: 10 }, massive: { windup: 36, active: 4, recover: 34, damage: 18 } },
     reload: { light: 60, massive: 130 },
     speed: { light: 13, massive: 7.5 },
     /** Le sort lourd : plus gros et plus lent. */
@@ -43,7 +43,7 @@ export const RULES = {
     /** Hauteur de vol au-dessus du sol : le haut s'évite en se baissant, le bas en sautant. */
     high: 200, low: 48,
   },
-  /** Longueur de crayon pour une enclume. */
+  /** Matière à poser sur la feuille pour le poids maximal. */
   massiveInk: 3600,
 
   /** Longueur de crayon disponible par feuille. */

@@ -17,7 +17,7 @@ On dessine un combattant sur une feuille de cahier, puis il se bat.
 | 3 | un sort qu'ils viennent de dessiner, et qui s'envole vers l'autre |
 | 4 et 5 | leur arme ou leur sort, au choix |
 
-Le premier à trois manches gagne. Plus un dessin use de crayon, plus il tape fort, mais lentement. Après chaque coup, l'arme ou le sort se redessine.
+Le premier à trois manches gagne. Peu de crayon donne une arme rapide mais faible ; beaucoup de pastel, une arme forte mais lente. Une jauge le montre pendant qu'on dessine. Après chaque coup, l'arme ou le sort se redessine.
 
 En ligne ou seul : Q et D pour bouger, espace pour sauter, S pour se baisser, Maj pour se protéger, clic gauche pour l'attaque rapide, clic droit pour l'attaque lourde.
 

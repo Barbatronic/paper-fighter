@@ -63,13 +63,19 @@ aside { width: 210px; display: grid; gap: 14px; background: var(--cut); padding:
 #colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #colors button { aspect-ratio: 1; padding: 0; background: var(--tint); border-radius: 50% 46% 52% 47%; }
 #widths { display: flex; gap: 8px; }
-#widths button { flex: 1; height: 44px; padding: 0; display: grid; place-items: center; }
-#widths button::after { content: ''; width: var(--thick); height: var(--thick); border-radius: 50%; background: var(--ink); }
+#widths button { flex: 1; min-width: 0; padding: 2px 0 4px; display: grid; justify-items: center; font-size: 15px; line-height: 1; }
+#widths canvas { width: 100%; max-width: 60px; }
 [aria-pressed='true'] { outline: 3px solid var(--red); outline-offset: 2px; }
 .gauge { font-size: 16px; }
 .bar { height: 14px; border: 2px solid var(--ink); border-radius: 8px 5px 9px 4px; position: relative; }
 #ink { display: block; height: 100%; background: repeating-linear-gradient(115deg, var(--blue) 0 4px, #7d9db6 4px 7px); }
-#weight { position: absolute; top: -7px; width: 8px; height: 24px; margin-left: -4px; background: var(--red); border-radius: 4px; transition: left 0.2s; }
+/* Rapide ou forte ? */
+#verdict { display: block; min-height: 2.1em; font: 23px/1.05 'Caveat Brush', cursive; text-align: center; color: var(--red); }
+.scale { position: relative; height: 22px; margin: 4px 10px 2px; border: 2.5px solid var(--ink); border-radius: 12px 8px 13px 9px; background: linear-gradient(90deg, #a9c3d6, #f3e2b4 50%, #cf6b58); }
+#weight { position: absolute; top: -9px; width: 14px; height: 36px; margin-left: -7px; background: var(--cut); border: 3px solid var(--ink); border-radius: 8px 6px 9px 5px; transition: left 0.2s; }
+.ends { display: flex; justify-content: space-between; font-size: 16px; line-height: 1.1; }
+#strong { text-align: right; white-space: pre-line; }
+#chooser small { font: 20px 'Patrick Hand', cursive; }
 [data-kind='fighter'] .balance { display: none; }
 .edit { display: flex; gap: 6px; }
 .edit button { flex: 1; padding: 6px 4px; font-size: 16px; }
@@ -122,7 +128,10 @@ kbd { display: inline-block; font: inherit; line-height: 1.25; background: var(-
   aside { gap: 6px; padding: 8px; }
   #colors { gap: 4px; }
   #colors button { height: 30px; aspect-ratio: auto; }
-  #widths button { height: 32px; }
+  #widths canvas { height: 22px; }
+  #verdict { min-height: 0; font-size: 18px; }
+  .scale { height: 14px; }
+  #weight { height: 26px; }
   h1 { font-size: 48px; }
   .lead, .small { display: none; }
 }

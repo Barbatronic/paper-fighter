@@ -50,10 +50,10 @@
       <div class="work">
         <canvas id="sheet"></canvas>
         <aside>
+          <div class="balance"><strong id="verdict"></strong><div class="scale"><b id="weight"></b></div><div class="ends"><span>Rapide<br />mais faible</span><span id="strong"></span></div></div>
           <div id="colors" role="group" aria-label="Couleur"></div>
           <div id="widths" role="group" aria-label="Épaisseur"></div>
-          <div class="gauge"><span>Crayon</span><div class="bar"><i id="ink"></i></div></div>
-          <div class="gauge balance"><span>Plume : vite</span><div class="bar"><b id="weight"></b></div><span>Enclume : fort</span></div>
+          <div class="gauge"><span>Il te reste</span><div class="bar"><i id="ink"></i></div></div>
           <div class="edit"><button id="undo">Annuler</button><button id="wipe">Tout effacer</button></div>
           <button id="done" class="big">Fini !</button>
         </aside>
@@ -62,7 +62,7 @@
 
     <section id="chooser" hidden>
       <h2 id="chooser-title"></h2>
-      <div><button data-pick="weapon"><canvas width="300" height="350"></canvas>L'arme</button><button data-pick="spell"><canvas width="300" height="350"></canvas>Le sort</button></div>
+      <div><button data-pick="weapon"><canvas width="300" height="350"></canvas>L'arme<small></small></button><button data-pick="spell"><canvas width="300" height="350"></canvas>Le sort<small></small></button></div>
       <span id="chooser-time"></span>
     </section>
 

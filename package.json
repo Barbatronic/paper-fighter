@@ -1,0 +1,25 @@
+{
+  "name": "paper-fighter",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "description": "Paper Fighter : dessine ton combattant, dessine tes armes, et bagarre-toi sur une feuille de cahier. Jeu à deux dans le navigateur.",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/caveat-brush": "^6.0.0",
+    "@fontsource/patrick-hand": "^6.0.1",
+    "peerjs": "^1.5.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Paper Fighter</title>
+    <meta name="description" content="Dessine ton combattant, dessine tes armes, et bagarre-toi avec un ami sur une feuille de cahier." />
+    <meta name="theme-color" content="#f6efdd" />
+    <link rel="icon" href="./icone.svg" />
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+
+    <section id="menu">
+      <h1>Paper Fighter</h1>
+      <p class="lead">Dessine un combattant. Il se bat. Chaque manche gagnée te donne une arme à dessiner.</p>
+      <div class="ways">
+        <div class="friend">
+          <button id="invite" class="big">Inviter un ami</button>
+          <div id="mine" hidden>
+            <output id="my-code"></output>
+            <button id="copy">Copier le lien</button>
+          </div>
+          <form id="join">
+            <input id="code" placeholder="Code d'un ami" aria-label="Code d'un ami" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button>Rejoindre</button>
+          </form>
+        </div>
+        <div class="here">
+          <button id="play-alone">Contre Gribouille, le robot</button>
+          <button id="play-together">À deux sur ce clavier</button>
+        </div>
+      </div>
+      <p id="menu-text" role="status"></p>
+      <table>
+        <tr><th></th><th>Bouger</th><th>Sauter</th><th>Se protéger</th><th>Coup rapide</th><th>Coup lourd</th><th>Changer d'arme</th></tr>
+        <tr><th>Joueur 1</th><td>Q D</td><td>Z</td><td>S</td><td>F</td><td>G</td><td>H</td></tr>
+        <tr><th>Joueur 2</th><td>← →</td><td>↑</td><td>↓</td><td>K</td><td>L</td><td>M</td></tr>
+      </table>
+      <p class="small">Seul ou en ligne, les deux jeux de touches marchent, la manette aussi. Le coup lourd perce la garde.</p>
+    </section>
+
+    <section id="desk" hidden>
+      <header><h2 id="desk-title"></h2><span id="desk-time"></span></header>
+      <div class="work">
+        <canvas id="sheet"></canvas>
+        <aside>
+          <div id="colors" role="group" aria-label="Couleur"></div>
+          <div id="widths" role="group" aria-label="Épaisseur"></div>
+          <div class="gauge"><span>Crayon</span><div class="bar"><i id="ink"></i></div></div>
+          <div class="gauge balance"><span>Plume : vite</span><div class="bar"><b id="weight"></b></div><span>Enclume : fort</span></div>
+          <div class="edit"><button id="undo">Annuler</button><button id="wipe">Tout effacer</button></div>
+          <button id="done" class="big">Fini !</button>
+        </aside>
+      </div>
+    </section>
+
+    <div id="banner" role="status" hidden><strong id="banner-head"></strong><span id="banner-more"></span></div>
+    <div id="again" hidden><button id="rematch" class="big">Revanche</button><button id="redraw">Nouveaux dessins</button></div>
+
+    <div id="pad">
+      <div><button data-key="left" aria-label="Gauche">←</button><button data-key="right" aria-label="Droite">→</button><button data-key="guard">Garde</button></div>
+      <div><button data-key="swap">Arme</button><button data-key="jump" aria-label="Sauter">↑</button><button data-key="heavy">Lourd</button><button data-key="quick">Vite</button></div>
+    </div>
+
+    <nav><button id="quit" hidden>Quitter</button><button id="sound">Son : oui</button><span id="version"></span></nav>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
